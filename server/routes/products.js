@@ -172,9 +172,11 @@ router.put('/:id', authorize('almacenero'), async (req, res) => {
 // Se monta en app.js ANTES de la autenticación (las etiquetas <img> no envían el token)
 async function imageHandler(req, res) {
   const row = await db.get('SELECT image FROM products WHERE id = ?', [req.params.id]);
-  const m = row && row.image && /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(row.image);
+  // svg+xml solo lo genera el sistema (ilustraciones de ejemplo); las subidas siguen limitadas a JPG/PNG/WEBP
+  const m = row && row.image && /^data:(image\/(?:png|jpeg|webp|svg\+xml));base64,(.+)$/.exec(row.image);
   if (!m) throw new HttpError(404, 'Sin imagen');
   res.set('Cache-Control', 'public, max-age=604800, immutable');
+  if (m[1] === 'image/svg+xml') res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   res.type(m[1]).send(Buffer.from(m[2], 'base64'));
 }
 

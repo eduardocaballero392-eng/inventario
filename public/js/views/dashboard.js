@@ -17,7 +17,7 @@ export async function render(root) {
         ${canSell ? `<a href="#/pos" class="btn btn-success">${icon('scan-barcode')}Nueva venta</a>` : ''}
       </div>
     </div>
-    <div class="grid grid-kpi mb" id="kpis">${Array.from({ length: 4 }, () => '<div class="card kpi"><div class="skeleton sk-line" style="width:50%"></div><div class="skeleton" style="height:30px;width:70%;margin-top:14px"></div><div class="skeleton sk-line" style="width:40%;margin-top:12px"></div></div>').join('')}</div>
+    <div class="grid grid-kpi mb" id="kpis">${Array.from({ length: 3 }, () => '<div class="card kpi"><div class="skeleton sk-line" style="width:50%"></div><div class="skeleton" style="height:30px;width:70%;margin-top:14px"></div><div class="skeleton sk-line" style="width:40%;margin-top:12px"></div></div>').join('')}</div>
     <div class="grid grid-2-even mb" id="stockAlerts"></div>
     <div class="grid grid-2">
       <div class="card">

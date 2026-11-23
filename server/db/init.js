@@ -12,6 +12,7 @@ const path = require('path');
 const bcrypt = require('bcryptjs');
 const { db, DEFAULT_SETTINGS } = require('./index');
 const { businessNow } = require('../utils/http');
+const { productArtDataUrl } = require('./product-art');
 
 const USERS = [
   { username: 'cajero', password: 'cajero123', full_name: 'Cajero', role: 'admin' },
@@ -58,6 +59,8 @@ async function seedDemo(t) {
   const keeper = admin;
 
   const products = await t.all('SELECT * FROM products ORDER BY id');
+  // Ilustración propia para cada producto de ejemplo
+  for (const p of products) await t.run('UPDATE products SET image = ? WHERE id = ?', [productArtDataUrl(p), p.id]);
   const byId = Object.fromEntries(products.map((p) => [p.id, p]));
   const target = Object.fromEntries(products.map((p) => [p.id, p.stock])); // stock final deseado
 
