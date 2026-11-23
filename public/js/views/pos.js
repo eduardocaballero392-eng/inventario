@@ -336,8 +336,6 @@ export async function render(root) {
         $('#cashBox', m.el).hidden = !cash;
         $('#digitalBox', m.el).hidden = cash;
         const msgs = {
-          tarjeta: 'Procesa el cobro en el POS de la tarjeta y confirma cuando la transacción sea aprobada.',
-          transferencia: 'Verifica que la transferencia se haya recibido en la cuenta del negocio antes de confirmar.',
           yape: 'Pide al cliente que yapee el monto exacto y verifica la notificación antes de confirmar.',
           plin: 'Pide al cliente que envíe el Plin por el monto exacto y verifica antes de confirmar.',
         };

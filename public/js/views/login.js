@@ -71,18 +71,7 @@ export function renderLogin(root, pub = {}, onSuccess) {
           </div>
           <button class="btn btn-primary" type="submit" id="loginBtn" data-in>${icon('log-in')}Ingresar</button>
         </form>
-        ${pub.demo ? `
-        <div class="login-demo" data-in>
-          <strong>${icon('info')}Versión de demostración</strong>
-          <span>Toca un usuario para probar cada rol:</span>
-          <div class="login-demo-users">
-            <button type="button" class="btn btn-ghost btn-sm" data-demo="admin|admin123">admin · Administrador</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-demo="cajero|cajero123">cajero · Caja</button>
-            <button type="button" class="btn btn-ghost btn-sm" data-demo="almacen|almacen123">almacen · Almacén</button>
-          </div>
-          <small>Los datos son de ejemplo y se reinician periódicamente.</small>
-        </div>` : `
-        <p class="login-copy" data-in>¿Olvidaste tu contraseña? Pide al administrador que la restablezca.</p>`}
+        <p class="login-copy" data-in>¿Olvidaste tu contraseña? Pide al administrador que la restablezca.</p>
       </div>
     </section>
   </div>`;
@@ -104,13 +93,6 @@ export function renderLogin(root, pub = {}, onSuccess) {
   const btn = $('#loginBtn', root);
   const errBox = $('#loginError', root);
   (savedUser ? pwd : user).focus();
-
-  $$('[data-demo]', root).forEach((b) => {
-    b.onclick = () => {
-      [user.value, pwd.value] = b.dataset.demo.split('|');
-      pwd.focus();
-    };
-  });
 
   $('#loginTheme', root).onclick = () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';

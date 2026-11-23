@@ -2,7 +2,7 @@
  * Inicialización de la base de datos SQLite.
  *
  * ensureDatabase() se llama al iniciar el servidor: crea las tablas si no existen y,
- * si la base está vacía, deja el usuario admin + categorías básicas (modo "limpio").
+ * si la base está vacía, deja el usuario cajero (administrador) + categorías básicas (modo "limpio").
  *
  * Modo demo (npm run db:setup / db:reset): catálogo de seed.sql + usuarios + ~45 días
  * de ventas simuladas, con un kardex coherente (el stock final coincide con seed.sql).
@@ -14,9 +14,7 @@ const { db, DEFAULT_SETTINGS } = require('./index');
 const { businessNow } = require('../utils/http');
 
 const USERS = [
-  { username: 'admin', password: 'admin123', full_name: 'Administrador', role: 'admin' },
-  { username: 'cajero', password: 'cajero123', full_name: 'Lucía Fernández', role: 'cajero' },
-  { username: 'almacen', password: 'almacen123', full_name: 'Jorge Mendoza', role: 'almacenero' },
+  { username: 'cajero', password: 'cajero123', full_name: 'Cajero', role: 'admin' },
 ];
 // Hijos primero (para borrar respetando llaves foráneas)
 const TABLES = ['stock_movements', 'sale_items', 'sales', 'products', 'suppliers', 'categories', 'users', 'settings'];
@@ -54,9 +52,10 @@ async function seedDemo(t) {
   for (const [k, v] of Object.entries(settings)) await t.run('UPDATE settings SET value = ? WHERE name = ?', [v, k]);
 
   const userRows = await t.all('SELECT id, role FROM users');
-  const admin = userRows.find((u) => u.role === 'admin').id;
-  const cashier = userRows.find((u) => u.role === 'cajero').id;
-  const keeper = userRows.find((u) => u.role === 'almacenero').id;
+  // Un solo usuario (cajero con rol administrador) registra todo el historial
+  const admin = userRows[0].id;
+  const cashier = admin;
+  const keeper = admin;
 
   const products = await t.all('SELECT * FROM products ORDER BY id');
   const byId = Object.fromEntries(products.map((p) => [p.id, p]));
@@ -122,7 +121,7 @@ async function seedDemo(t) {
   }
 
   // 4) Construir filas de ventas, detalle y movimientos
-  const payments = [['efectivo', 50], ['yape', 25], ['plin', 8], ['tarjeta', 12], ['transferencia', 5]];
+  const payments = [['efectivo', 55], ['yape', 33], ['plin', 12]];
   const saleRows = [];
   const itemRows = [];
   sales.forEach((s, idx) => {
@@ -135,7 +134,7 @@ async function seedDemo(t) {
     const received = method === 'efectivo' ? (Math.random() < 0.3 || !options.length ? total : options[0]) : total;
     const cancelled = cancelIdx.has(idx);
     const cancelAt = new Date(s.at.getTime() + 4 * 60000);
-    const user = Math.random() < 0.8 ? cashier : admin;
+    const user = cashier;
 
     saleRows.push([
       id, number, subtotal, round2(total - subtotal), 0, total, method, received, round2(received - total), user, fmt(s.at),
@@ -194,7 +193,7 @@ async function ensureDatabase({ demo = false, reset = false } = {}) {
   const { n } = await db.get('SELECT COUNT(*) AS n FROM users');
   if (n > 0) return { created: false };
 
-  const users = demo ? USERS : USERS.slice(0, 1);
+  const users = USERS;
   const hashes = await Promise.all(users.map((u) => bcrypt.hash(u.password, 10)));
   let demoResult;
   await db.tx(async (t) => {

@@ -82,8 +82,6 @@ export const initials = (name = '') => name.split(/\s+/).filter(Boolean).slice(0
 
 export const PAYMENT = {
   efectivo: { label: 'Efectivo', icon: 'banknote', color: '#059669' },
-  tarjeta: { label: 'Tarjeta', icon: 'credit-card', color: '#2563eb' },
-  transferencia: { label: 'Transferencia', icon: 'landmark', color: '#0891b2' },
   yape: { label: 'Yape', icon: 'smartphone', color: '#742284' },
   plin: { label: 'Plin', icon: 'smartphone', color: '#00a6a6' },
 };

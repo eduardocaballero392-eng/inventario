@@ -28,7 +28,7 @@ app.use(errorHandler);
 async function start() {
   try {
     const r = await ensureDatabase();
-    if (r.created) console.log('\n  Base de datos nueva creada. Usuario inicial: admin / admin123');
+    if (r.created) console.log('\n  Base de datos nueva creada. Usuario inicial: cajero / cajero123');
   } catch (err) {
     console.error(`\n  [!] No se pudo preparar la base de datos (${config.db.file}): ${err.message}\n`);
     process.exit(1);

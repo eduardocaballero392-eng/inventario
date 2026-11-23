@@ -24,8 +24,7 @@ async function main() {
     return;
   }
   if (r.demo) console.log(`  ✓ Demo: ${r.demo.products} productos, ${r.demo.sales} ventas, ${r.demo.movements} movimientos de stock`);
-  console.log('\n  Listo. Usuario administrador:  admin / admin123');
-  if (demo) console.log('  Cajero: cajero / cajero123   |   Almacenero: almacen / almacen123');
+  console.log('\n  Listo. Usuario administrador:  cajero / cajero123');
   console.log('  IMPORTANTE: cambia las contraseñas desde el módulo Usuarios.\n');
 }
 

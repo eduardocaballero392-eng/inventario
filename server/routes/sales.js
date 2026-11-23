@@ -9,7 +9,7 @@ const { applyMovement } = require('../utils/stock');
 
 const router = express.Router();
 
-const PAYMENT_METHODS = ['efectivo', 'tarjeta', 'transferencia', 'yape', 'plin'];
+const PAYMENT_METHODS = ['efectivo', 'yape', 'plin'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function getSale(id, user, t = db) {
