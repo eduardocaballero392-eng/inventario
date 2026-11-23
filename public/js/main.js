@@ -15,10 +15,6 @@ export const ROUTES = [
   { path: 'pos', label: 'Ventas', icon: 'scan-barcode', roles: ['admin', 'cajero'], section: 'General' },
   { path: 'sales', label: 'Reportes', icon: 'receipt-text', roles: ['admin', 'cajero'], section: 'General' },
   { path: 'products', label: 'Productos', icon: 'package', roles: ALL, section: 'Inventario' },
-  { path: 'stock', label: 'Control de stock', icon: 'arrow-left-right', roles: ['admin', 'almacenero'], section: 'Inventario' },
-  { path: 'suppliers', label: 'Proveedores', icon: 'truck', roles: ['admin', 'almacenero'], section: 'Inventario' },
-  { path: 'reports', label: 'Reportes', icon: 'chart-column', roles: ['admin'], section: 'Administración' },
-  { path: 'users', label: 'Usuarios', icon: 'users', roles: ['admin'], section: 'Administración' },
   { path: 'settings', label: 'Configuración', icon: 'settings', roles: ['admin'], section: 'Administración' },
 ];
 

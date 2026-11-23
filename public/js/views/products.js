@@ -182,7 +182,7 @@ export async function render(root, params) {
         <div class="field"><label>Precio de venta <span class="req">*</span></label><div class="input-group"><span class="addon">${esc(state.settings?.currency_symbol || 'S/')}</span><input class="input" name="sale_price" type="number" step="0.01" min="0" inputmode="decimal" value="${p?.sale_price ?? ''}" placeholder="0.00"></div><span class="help" id="marginHelp"></span></div>
         ${isNew
           ? '<div class="field"><label>Stock inicial</label><input class="input" name="stock" type="number" min="0" step="1" inputmode="numeric" value="0"><span class="help">Se registrará como entrada en el kardex</span></div>'
-          : `<div class="field"><label>Stock actual</label><input class="input" value="${num(p.stock)} unidades" disabled><span class="help">Para cambiarlo usa <a href="#/stock">Control de stock</a></span></div>`}
+          : `<div class="field"><label>Stock actual</label><input class="input" value="${num(p.stock)} unidades" disabled><span class="help">El stock se descuenta automáticamente con cada venta</span></div>`}
         <div class="field"><label>Stock mínimo</label><input class="input" name="min_stock" type="number" min="0" step="1" inputmode="numeric" value="${p?.min_stock ?? 0}"><span class="help">Te avisaremos cuando llegue a este nivel</span></div>
         <div class="field"><label>Fecha de vencimiento</label><input class="input" name="expiry_date" type="date" value="${esc(p?.expiry_date || '')}"><span class="help">Opcional</span></div>
       </form>`,

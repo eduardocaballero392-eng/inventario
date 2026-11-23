@@ -16,11 +16,11 @@ export async function render(root) {
       <div><h2>${hello}, ${esc(state.user.full_name.split(' ')[0])} 👋</h2><p>Este es el resumen de tu negocio hoy, ${fmtDate(today())}.</p></div>
       <div class="actions">
         ${canSell ? `<a href="#/pos" class="btn btn-success">${icon('scan-barcode')}Nueva venta</a>` : ''}
-        ${state.user.role !== 'cajero' ? `<a href="#/stock" class="btn btn-outline">${icon('package-plus')}Registrar compra</a>` : ''}
       </div>
     </div>
     <div class="grid grid-kpi mb" id="kpis">${Array.from({ length: 4 }, () => '<div class="card kpi"><div class="skeleton sk-line" style="width:50%"></div><div class="skeleton" style="height:30px;width:70%;margin-top:14px"></div><div class="skeleton sk-line" style="width:40%;margin-top:12px"></div></div>').join('')}</div>
     <div id="alertsBar"></div>
+    <div class="grid grid-2-even mb" id="stockAlerts"></div>
     <div class="grid grid-2 mb">
       <div class="card">
         <div class="card-head">
@@ -58,6 +58,7 @@ export async function render(root) {
     Object.values(charts).forEach((c) => c && c.destroy());
     renderKpis(data.kpis);
     renderAlerts(data.kpis);
+    await renderStockAlerts();
     renderSalesChart(data.salesChart);
     renderTop(data.topProducts);
     renderRecent(data.recentSales);
@@ -96,6 +97,34 @@ export async function render(root) {
       ? `<div class="alert alert-warning mb">${icon('bell-ring')}<div style="flex:1">Atención: ${parts.join(', ')}.</div>
          <a class="btn btn-sm btn-outline" href="#/products?status=${k.expiring && !k.low_stock && !k.out_of_stock ? 'expiring' : 'alert'}">Revisar</a></div>`
       : '';
+  }
+
+  /** Alertas de stock bajo / agotados y productos por vencer (antes en Control de stock). */
+  async function renderStockAlerts() {
+    let a;
+    try {
+      a = await api.get('/stock/alerts');
+    } catch {
+      $('#stockAlerts').innerHTML = '';
+      return;
+    }
+    $('#stockAlerts').innerHTML = `
+      <div class="card">
+        <div class="card-head"><div><h3>${icon('triangle-alert')} Stock bajo y agotados</h3><div class="hint">${a.low.length} producto(s) por reponer</div></div>
+          ${a.low.length ? `<a href="#/products?status=alert" class="btn btn-ghost btn-sm">Ver todos${icon('arrow-right')}</a>` : ''}</div>
+        ${a.low.length ? `<div class="table-wrap"><table class="table compact"><thead><tr><th>Producto</th><th class="num">Stock</th><th class="num">Mín.</th><th class="hide-sm">Proveedor</th></tr></thead><tbody>
+          ${a.low.map((p) => `<tr class="${p.stock <= 0 ? 'row-alert' : 'row-warn'}"><td><strong>${esc(p.name)}</strong><div class="muted">${esc(p.category_name || '')}</div></td>
+            <td class="num fw-7 ${p.stock <= 0 ? 'text-danger' : 'text-warning'}">${num(p.stock)}</td><td class="num">${num(p.min_stock)}</td><td class="hide-sm muted">${esc(p.supplier_name || '—')}</td></tr>`).join('')}
+        </tbody></table></div>` : emptyState({ iconName: 'circle-check', title: 'Todo el stock está en orden' })}
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h3>${icon('calendar-clock')} Por vencer</h3><div class="hint">Vencen en los próximos ${a.expiry_days} días</div></div></div>
+        ${a.expiring.length ? `<div class="table-wrap"><table class="table compact"><thead><tr><th>Producto</th><th>Vence</th><th class="num">Stock</th></tr></thead><tbody>
+          ${a.expiring.map((p) => `<tr class="${p.days_left < 0 ? 'row-alert' : 'row-warn'}"><td><strong>${esc(p.name)}</strong></td>
+            <td>${fmtDate(p.expiry_date)}<div class="muted ${p.days_left < 0 ? 'text-danger' : 'text-warning'}">${p.days_left < 0 ? `Vencido hace ${Math.abs(p.days_left)} día(s)` : p.days_left === 0 ? 'Vence hoy' : `En ${p.days_left} día(s)`}</div></td>
+            <td class="num">${num(p.stock)}</td></tr>`).join('')}
+        </tbody></table></div>` : emptyState({ iconName: 'calendar-check', title: 'Ningún producto por vencer' })}
+      </div>`;
   }
 
   function renderSalesChart(series) {
