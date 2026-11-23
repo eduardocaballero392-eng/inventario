@@ -31,14 +31,12 @@ echo =====================================================
 echo.
 echo INSTRUCCIONES DE INSTALACION:
 echo.
-echo 1. Asegurate de tener MySQL instalado ^(WAMP/XAMPP^)
-echo 2. Ejecuta: INSTALAR.bat
-echo 3. Ejecuta: CREAR-ACCESO-DIRECTO.bat
-echo 4. Haz doble clic en el icono del escritorio
+echo 1. Ejecuta: INSTALAR.bat
+echo 2. Ejecuta: CREAR-ACCESO-DIRECTO.bat
+echo 3. Haz doble clic en el icono del escritorio
 echo.
 echo REQUISITOS:
-echo - Windows 7 o superior
-echo - MySQL 5.7 o superior ^(WAMP/XAMPP^)
+echo - Windows 10 o superior ^(no requiere MySQL ni XAMPP^)
 echo - Node.js se instala automaticamente
 echo.
 echo CREDENCIALES POR DEFECTO:

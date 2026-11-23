@@ -49,14 +49,11 @@ async function startServer() {
         ...process.env,
         ELECTRON_RUN_AS_NODE: '1',
         NODE_ENV: 'production',
-        // Configuración por defecto de MySQL (WAMP/XAMPP)
-        DB_HOST: process.env.DB_HOST || 'localhost',
-        DB_PORT: process.env.DB_PORT || '3306',
-        DB_USER: process.env.DB_USER || 'root',
-        DB_PASSWORD: process.env.DB_PASSWORD || '',
-        DB_NAME: process.env.DB_NAME || 'inventario',
-        DB_SSL: process.env.DB_SSL || 'false',
-        JWT_SECRET: process.env.JWT_SECRET || 'sistema-inventario-secret-key-change-this',
+        NODE_NO_WARNINGS: '1',
+        // Base de datos SQLite en la carpeta de datos del usuario (%APPDATA%\Sistema de Inventario).
+        // Se conserva entre ejecuciones y actualizaciones del .exe portable.
+        DB_FILE: process.env.DB_FILE || path.join(app.getPath('userData'), 'datos', 'inventario.db'),
+        // JWT_SECRET no se fija aquí: el servidor genera uno aleatorio por instalación
         JWT_EXPIRES: process.env.JWT_EXPIRES || '12h',
         TZ_OFFSET: process.env.TZ_OFFSET || '-05:00',
         PORT: process.env.PORT || '3000'

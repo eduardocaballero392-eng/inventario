@@ -1,8 +1,7 @@
 /**
  * Configuración del negocio, logo y copias de seguridad (exportar / restaurar en JSON).
  *
- * El backup es un JSON con todas las tablas. Se usa JSON (y no un archivo .sql o .db)
- * porque en Vercel no hay disco persistente ni acceso a mysqldump.
+ * El backup es un JSON con todas las tablas (portable entre versiones del sistema).
  */
 const express = require('express');
 const { db, getSettings } = require('../db');
@@ -63,7 +62,7 @@ router.put('/', authorize(), async (req, res) => {
   await db.tx(async (t) => {
     for (const [name, value] of Object.entries(data)) {
       const v = typeof value === 'boolean' ? (value ? '1' : '0') : value ?? '';
-      await t.run('INSERT INTO settings (name, value) VALUES (?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)', [name, String(v)]);
+      await t.run('INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value', [name, String(v)]);
     }
   });
   res.json(await publicSettings());
@@ -73,7 +72,7 @@ router.put('/logo', authorize(), async (req, res) => {
   const image = String(req.body.image || '');
   if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) throw new HttpError(400, 'Formato de imagen no válido');
   if (image.length > 900 * 1024) throw new HttpError(413, 'El logo es demasiado grande');
-  await db.run("INSERT INTO settings (name, value) VALUES ('business_logo', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", [image]);
+  await db.run("INSERT INTO settings (name, value) VALUES ('business_logo', ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value", [image]);
   res.json(await publicSettings());
 });
 
@@ -105,22 +104,17 @@ router.post('/restore', authorize(), async (req, res) => {
   }
 
   await db.tx(async (t) => {
-    await t.run('SET FOREIGN_KEY_CHECKS = 0');
-    try {
-      for (const table of [...TABLES].reverse()) await t.run(`DELETE FROM ${table}`);
-      for (const table of TABLES) {
-        const rows = backup.tables[table];
-        if (!rows.length) continue;
-        // Solo columnas que existen en la tabla actual (evita inyección por nombres de columna)
-        const existing = (await t.all(`SHOW COLUMNS FROM ${table}`)).map((c) => c.Field);
-        const cols = Object.keys(rows[0]).filter((c) => existing.includes(c));
-        for (let i = 0; i < rows.length; i += 500) {
-          const chunk = rows.slice(i, i + 500).map((r) => cols.map((c) => r[c] ?? null));
-          await t.run(`INSERT INTO ${table} (${cols.map((c) => `\`${c}\``).join(', ')}) VALUES ?`, [chunk]);
-        }
-      }
-    } finally {
-      await t.run('SET FOREIGN_KEY_CHECKS = 1');
+    // Las llaves foráneas se verifican al confirmar la transacción (no fila por fila)
+    await t.run('PRAGMA defer_foreign_keys = ON');
+    for (const table of [...TABLES].reverse()) await t.run(`DELETE FROM ${table}`);
+    for (const table of TABLES) {
+      const rows = backup.tables[table];
+      if (!rows.length) continue;
+      // Solo columnas que existen en la tabla actual (evita inyección por nombres de columna)
+      const existing = (await t.all(`PRAGMA table_info(${table})`)).map((c) => c.name);
+      const cols = Object.keys(rows[0]).filter((c) => existing.includes(c));
+      const sql = `INSERT INTO ${table} (${cols.map((c) => `"${c}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`;
+      for (const r of rows) await t.run(sql, cols.map((c) => r[c] ?? null));
     }
   });
 

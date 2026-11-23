@@ -34,9 +34,6 @@ echo    Busca en tu ESCRITORIO el icono:
 echo    "Sistema de Inventario"
 echo.
 echo    Haz doble clic y se abrira la aplicacion.
-echo.
-echo    NOTA: Asegurate de que MySQL este ejecutandose
-echo          ^(WAMP o XAMPP en verde^)
 echo  =====================================================
 echo.
 pause

@@ -77,41 +77,8 @@ if not exist ".env" (
   )
   echo  [OK] Archivo .env creado con clave de seguridad unica.
   echo.
-  echo  ┌───────────────────────────────────────────────────┐
-  echo  │  IMPORTANTE: Configuracion de MySQL              │
-  echo  ├───────────────────────────────────────────────────┤
-  echo  │  Por defecto usa:                                 │
-  echo  │  - Host: localhost                                │
-  echo  │  - Usuario: root                                  │
-  echo  │  - Contraseña: ^(vacia^)                            │
-  echo  │  - Puerto: 3306                                   │
-  echo  │                                                   │
-  echo  │  Si tu MySQL tiene otra configuracion,            │
-  echo  │  edita el archivo .env antes de continuar.        │
-  echo  └───────────────────────────────────────────────────┘
-  echo.
-  pause
 ) else (
   echo  [2/3] El archivo .env ya existe, se conserva la configuracion.
-)
-
-:: Verificar MySQL
-echo.
-echo  Verificando MySQL...
-sc query wampmysqld64 >nul 2>nul
-if errorlevel 1 (
-  sc query MySQL >nul 2>nul
-  if errorlevel 1 (
-    echo  [!] No se detecto MySQL ejecutandose.
-    echo      Asegurate de que WAMP o XAMPP este iniciado ^(icono verde^)
-    echo.
-    choice /C SN /M "¿Deseas continuar de todas formas?"
-    if errorlevel 2 exit /b 1
-  ) else (
-    echo  [OK] MySQL detectado y ejecutandose
-  )
-) else (
-  echo  [OK] MySQL WAMP detectado y ejecutandose
 )
 
 :: Crear base de datos
@@ -125,14 +92,8 @@ if errorlevel 1 (
   echo  [X] Error al crear la base de datos.
   echo.
   echo  SOLUCIONES:
-  echo  1. Verifica que MySQL este ejecutandose ^(WAMP/XAMPP en verde^)
-  echo  2. Revisa el usuario y contraseña en el archivo .env
-  echo  3. Asegurate de tener permisos para crear bases de datos
-  echo.
-  echo  Si usas contraseña en MySQL:
-  echo  - Abre el archivo .env
-  echo  - Cambia DB_PASSWORD= por tu contraseña
-  echo  - Vuelve a ejecutar este instalador
+  echo  1. Verifica que la carpeta "data" no este en uso o protegida
+  echo  2. Ejecuta el instalador como administrador si el error persiste
   echo.
   pause
   exit /b 1

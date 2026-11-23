@@ -6,3 +6,6 @@ public/vendor/
 
 # Builds de Electron (pesados, no subir)
 dist/
+
+# Base de datos SQLite local (datos reales, no subir)
+data/

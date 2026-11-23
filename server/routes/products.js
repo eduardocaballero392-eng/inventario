@@ -86,7 +86,7 @@ router.get('/', async (req, res) => {
     case 'ok': where.push('p.stock > p.min_stock'); break;
     case 'alert': where.push(LOW_STOCK_SQL); break;
     case 'expiring':
-      where.push('p.expiry_date IS NOT NULL AND p.expiry_date <= DATE_ADD(CURDATE(), INTERVAL :days DAY)');
+      where.push("p.expiry_date IS NOT NULL AND p.expiry_date <= date(CURDATE(), :days || ' days')");
       params.days = Number((await getSettings()).expiry_alert_days) || 30;
       break;
     default: break;
@@ -204,7 +204,7 @@ router.delete('/:id', authorize(), async (req, res) => {
     { id: current.id }
   );
   if (used) {
-    await db.run("UPDATE products SET active = 0, code = CONCAT(LEFT(code, 50), '~', id) WHERE id = ?", [current.id]);
+    await db.run("UPDATE products SET active = 0, code = substr(code, 1, 50) || '~' || id WHERE id = ?", [current.id]);
   } else {
     await db.run('DELETE FROM products WHERE id = ?', [current.id]);
   }

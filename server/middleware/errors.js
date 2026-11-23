@@ -14,7 +14,7 @@ function errorHandler(err, req, res, _next) {
   let status = err.status || err.statusCode || 500;
   let message = err.message || 'Error interno del servidor';
 
-  // Errores conocidos de MySQL
+  // Errores de base de datos (db/index.js traduce los de SQLite a estos códigos)
   if (err.code === 'ER_DUP_ENTRY') {
     status = 409;
     message = 'Ya existe un registro con ese valor (código, usuario o nombre duplicado)';
@@ -23,7 +23,7 @@ function errorHandler(err, req, res, _next) {
     message = 'El registro está relacionado con otros datos y no puede modificarse así';
   } else if (err.code === 'ER_NO_SUCH_TABLE') {
     status = 503;
-    message = 'La base de datos no está inicializada. Ejecuta "npm run db:setup".';
+    message = 'La base de datos no está inicializada. Reinicia el sistema.';
   } else if (DB_DOWN.includes(err.code)) {
     status = 503;
     message = 'No se pudo conectar con la base de datos. Revisa la configuración o tu conexión.';

@@ -125,7 +125,7 @@ router.post('/', authorize('cajero'), async (req, res) => {
     }
 
     // Correlativo del ticket: la fila se bloquea para que dos cajas no repitan número
-    const counter = await t.get("SELECT value FROM settings WHERE name = 'ticket_next_number' FOR UPDATE");
+    const counter = await t.get("SELECT value FROM settings WHERE name = 'ticket_next_number'");
     const next = Number(counter?.value) || 1;
     const number = `${settings.ticket_series || 'B001'}-${String(next).padStart(8, '0')}`;
     await t.run("UPDATE settings SET value = ? WHERE name = 'ticket_next_number'", [String(next + 1)]);
@@ -160,7 +160,7 @@ router.post('/:id/cancel', authorize(), async (req, res) => {
   });
 
   await db.tx(async (t) => {
-    const locked = await t.get('SELECT id, status FROM sales WHERE id = ? FOR UPDATE', [req.params.id]);
+    const locked = await t.get('SELECT id, status FROM sales WHERE id = ?', [req.params.id]);
     if (!locked) throw new HttpError(404, 'Venta no encontrada');
     if (locked.status === 'anulada') throw new HttpError(409, 'La venta ya está anulada');
     const sale = await getSale(locked.id, null, t);

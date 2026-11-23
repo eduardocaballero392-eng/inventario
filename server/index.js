@@ -1,7 +1,7 @@
 /**
  * Servidor LOCAL: API + frontend estático en un solo proceso.
- * Iniciar con:  npm start   (o doble clic en INICIAR.bat)
- * En Vercel no se usa este archivo (ver api/index.js y vercel.json).
+ * Iniciar con:  npm start   (en la app de escritorio lo inicia Electron)
+ * Al arrancar crea la base de datos SQLite si aún no existe.
  */
 const os = require('os');
 const fs = require('fs');
@@ -10,6 +10,7 @@ const express = require('express');
 const config = require('./config');
 const app = require('./app');
 const { errorHandler } = require('./middleware/errors');
+const { ensureDatabase } = require('./db/init');
 
 if (!fs.existsSync(path.join(config.PUBLIC_DIR, 'vendor', 'chart.js'))) {
   console.log('Copiando librerías del frontend...');
@@ -24,32 +25,37 @@ app.use((req, res, next) => {
 });
 app.use(errorHandler);
 
-const server = app.listen(config.PORT, async () => {
-  const ips = Object.values(os.networkInterfaces())
-    .flat()
-    .filter((i) => i && i.family === 'IPv4' && !i.internal)
-    .map((i) => `http://${i.address}:${config.PORT}`);
-  console.log('');
-  console.log('  ==============================================');
-  console.log('   SISTEMA DE INVENTARIO Y VENTAS - EN LÍNEA');
-  console.log('  ==============================================');
-  console.log(`   En esta PC:          http://localhost:${config.PORT}`);
-  ips.forEach((u) => console.log(`   En la red (celular): ${u}`));
-  console.log('   No cierres esta ventana mientras uses el sistema.');
-
+async function start() {
   try {
-    const { db } = require('./db');
-    await db.get('SELECT 1 FROM users LIMIT 1');
-    console.log('   Base de datos: conectada ✓\n');
+    const r = await ensureDatabase();
+    if (r.created) console.log('\n  Base de datos nueva creada. Usuario inicial: admin / admin123');
   } catch (err) {
-    console.error(`\n   [!] Base de datos: ${err.code === 'ER_NO_SUCH_TABLE' ? 'sin tablas. Ejecuta "npm run db:setup"' : `no conecta (${err.code || err.message}). Revisa el archivo .env`}\n`);
-  }
-});
-
-server.on('error', (err) => {
-  if (err.code === 'EADDRINUSE') {
-    console.error(`\n  El puerto ${config.PORT} ya está en uso. ¿El sistema ya está abierto en otra ventana?\n`);
+    console.error(`\n  [!] No se pudo preparar la base de datos (${config.db.file}): ${err.message}\n`);
     process.exit(1);
   }
-  throw err;
-});
+
+  const server = app.listen(config.PORT, () => {
+    const ips = Object.values(os.networkInterfaces())
+      .flat()
+      .filter((i) => i && i.family === 'IPv4' && !i.internal)
+      .map((i) => `http://${i.address}:${config.PORT}`);
+    console.log('');
+    console.log('  ==============================================');
+    console.log('   SISTEMA DE INVENTARIO Y VENTAS - EN LÍNEA');
+    console.log('  ==============================================');
+    console.log(`   En esta PC:          http://localhost:${config.PORT}`);
+    ips.forEach((u) => console.log(`   En la red (celular): ${u}`));
+    console.log('   No cierres esta ventana mientras uses el sistema.');
+    console.log(`   Base de datos: conectada ✓ (${config.db.file})\n`);
+  });
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(`\n  El puerto ${config.PORT} ya está en uso. ¿El sistema ya está abierto en otra ventana?\n`);
+      process.exit(1);
+    }
+    throw err;
+  });
+}
+
+start();

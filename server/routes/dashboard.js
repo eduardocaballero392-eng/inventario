@@ -28,7 +28,7 @@ router.get('/', async (req, res) => {
               COALESCE(SUM(CASE WHEN stock > 0 THEN stock END), 0) AS units,
               COALESCE(SUM(CASE WHEN stock <= min_stock AND stock > 0 THEN 1 ELSE 0 END), 0) AS low_stock,
               COALESCE(SUM(CASE WHEN stock <= 0 THEN 1 ELSE 0 END), 0) AS out_of_stock,
-              COALESCE(SUM(CASE WHEN expiry_date IS NOT NULL AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL ? DAY) THEN 1 ELSE 0 END), 0) AS expiring
+              COALESCE(SUM(CASE WHEN expiry_date IS NOT NULL AND expiry_date <= date(CURDATE(), ? || ' days') THEN 1 ELSE 0 END), 0) AS expiring
        FROM products WHERE active = 1`,
       [expiryDays]
     ),
@@ -42,7 +42,7 @@ router.get('/', async (req, res) => {
       [`${monthStart} 00:00:00`, `${today} 23:59:59`]
     ),
     db.all(
-      `SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS day, COUNT(*) AS count, SUM(total) AS total
+      `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count, SUM(total) AS total
        FROM sales WHERE status = 'completada' AND created_at >= ? GROUP BY day`,
       [`${from} 00:00:00`]
     ),
@@ -56,7 +56,7 @@ router.get('/', async (req, res) => {
     db.all(
       `SELECT p.id, p.name, p.presentation, p.stock, p.min_stock
        FROM products p WHERE p.active = 1 AND ${LOW_STOCK_SQL}
-       ORDER BY (p.stock / GREATEST(p.min_stock, 1)) ASC LIMIT 8`
+       ORDER BY (CAST(p.stock AS REAL) / MAX(p.min_stock, 1)) ASC LIMIT 8`
     ),
     db.all(
       `SELECT s.id, s.number, s.total, s.payment_method, s.status, s.created_at, u.full_name AS user_name,

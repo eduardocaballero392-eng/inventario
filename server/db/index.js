@@ -1,5 +1,6 @@
 /**
- * Conexión a MySQL con un pool (mysql2/promise).
+ * Base de datos SQLite embebida (node:sqlite, incluido en Node/Electron).
+ * Todo vive en un solo archivo (config.db.file); no requiere instalar MySQL.
  *
  * API mínima usada por todas las rutas:
  *   db.all(sql, params)   -> filas
@@ -8,78 +9,142 @@
  *   db.tx(async (t) => {...})  -> transacción; `t` tiene all/get/run
  *
  * Los parámetros pueden ser posicionales (?) o con nombre (:nombre).
+ * Se registran NOW() y CURDATE() con la hora local del negocio (TZ_OFFSET)
+ * y un LIKE que ignora mayúsculas y tildes ("lucia" encuentra "Lucía").
  */
-const mysql = require('mysql2/promise');
+const fs = require('fs');
+const path = require('path');
+const { DatabaseSync } = require('node:sqlite');
 const config = require('../config');
+const { businessNow } = require('../utils/http');
 
-let pool = null;
+let conn = null;
+const statements = new Map();
 
-function getPool() {
-  if (pool) return pool;
-  const c = config.db;
-  const base = {
-    waitForConnections: true,
-    // En serverless cada instancia abre pocas conexiones para no agotar el límite del proveedor
-    connectionLimit: config.IS_VERCEL ? 3 : 10,
-    namedPlaceholders: true,
-    dateStrings: true,     // fechas como 'YYYY-MM-DD HH:MM:SS' (sin conversiones de zona)
-    decimalNumbers: true,  // DECIMAL como número JS
-    timezone: config.TZ_OFFSET,
-    charset: 'utf8mb4',
-  };
-  const ssl = c.ssl ? { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } } : {};
+const pad = (n) => String(n).padStart(2, '0');
+function nowString() {
+  const d = businessNow();
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
 
-  pool = c.url
-    ? mysql.createPool({ uri: c.url, ...base, ...ssl })
-    : mysql.createPool({ host: c.host, port: c.port, user: c.user, password: c.password, database: c.database, ...base, ...ssl });
+const fold = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const likeCache = new Map();
+function likeRegex(pattern) {
+  let re = likeCache.get(pattern);
+  if (!re) {
+    const body = fold(pattern)
+      .split('')
+      .map((ch) => (ch === '%' ? '.*' : ch === '_' ? '.' : ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+      .join('');
+    re = new RegExp(`^${body}$`, 's');
+    if (likeCache.size > 500) likeCache.clear();
+    likeCache.set(pattern, re);
+  }
+  return re;
+}
 
-  // Cada conexión trabaja en la hora local del negocio: NOW(), CURDATE() y los DEFAULT usan esa zona
-  pool.pool.on('connection', (conn) => {
-    conn.query(`SET time_zone = '${config.TZ_OFFSET.replace(/[^0-9:+-]/g, '')}'`);
+function open() {
+  if (conn) return conn;
+  fs.mkdirSync(path.dirname(config.db.file), { recursive: true });
+  conn = new DatabaseSync(config.db.file);
+  // Modo más seguro ante cortes de luz: cada transacción se escribe al disco antes de confirmar
+  // y todo queda en un solo archivo .db (fácil de copiar).
+  conn.exec('PRAGMA journal_mode = DELETE; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+  conn.function('NOW', () => nowString());
+  conn.function('CURDATE', () => nowString().slice(0, 10));
+  conn.function('like', { deterministic: true }, (pattern, value) => {
+    if (pattern === null || value === null) return null;
+    return likeRegex(pattern).test(fold(value)) ? 1 : 0;
   });
-  return pool;
+  return conn;
 }
 
-function executor(target) {
-  return {
-    async all(sql, params = {}) {
-      const [rows] = await target().query(sql, params);
-      return rows;
-    },
-    async get(sql, params = {}) {
-      const [rows] = await target().query(sql, params);
-      return rows[0];
-    },
-    async run(sql, params = {}) {
-      const [result] = await target().query(sql, params);
-      return result;
-    },
-  };
+/** Traduce errores de SQLite a los códigos que ya maneja el resto del sistema. */
+function mapError(err) {
+  const msg = err.message || '';
+  if (/UNIQUE constraint failed/i.test(msg)) err.code = 'ER_DUP_ENTRY';
+  else if (/FOREIGN KEY constraint failed/i.test(msg)) err.code = 'ER_ROW_IS_REFERENCED_2';
+  else if (/no such table/i.test(msg)) err.code = 'ER_NO_SUCH_TABLE';
+  return err;
 }
+
+const toValue = (v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
+
+function prepare(sql) {
+  let entry = statements.get(sql);
+  if (!entry) {
+    // Nombres de parámetros usados en el SQL (se ignoran los que vengan de más en el objeto)
+    const names = [...new Set([...sql.matchAll(/(?<![:\w]):([A-Za-z_]\w*)/g)].map((m) => m[1]))];
+    entry = { stmt: open().prepare(sql), names };
+    statements.set(sql, entry);
+  }
+  return entry;
+}
+
+function call(method, sql, params) {
+  try {
+    const { stmt, names } = prepare(sql);
+    if (Array.isArray(params)) return stmt[method](...params.map(toValue));
+    if (!names.length) return stmt[method]();
+    const named = {};
+    for (const n of names) named[n] = toValue(params[n]);
+    return stmt[method](named);
+  } catch (err) {
+    throw mapError(err);
+  }
+}
+
+const executor = {
+  async all(sql, params = {}) {
+    return call('all', sql, params);
+  },
+  async get(sql, params = {}) {
+    return call('get', sql, params);
+  },
+  async run(sql, params = {}) {
+    const r = call('run', sql, params);
+    return { insertId: Number(r.lastInsertRowid), affectedRows: Number(r.changes) };
+  },
+};
+
+// Las transacciones se ejecutan una por una (SQLite tiene una sola conexión de escritura)
+let queue = Promise.resolve();
 
 const db = {
-  ...executor(getPool),
+  ...executor,
 
   /** Ejecuta `fn` dentro de una transacción; hace rollback si algo falla. */
-  async tx(fn) {
-    const conn = await getPool().getConnection();
+  tx(fn) {
+    const run = async () => {
+      open().exec('BEGIN IMMEDIATE');
+      try {
+        const result = await fn(executor);
+        conn.exec('COMMIT');
+        return result;
+      } catch (err) {
+        try { conn.exec('ROLLBACK'); } catch { /* ya cerrada */ }
+        throw err;
+      }
+    };
+    const p = queue.then(run, run);
+    queue = p.catch(() => {});
+    return p;
+  },
+
+  /** Ejecuta un script SQL con varias sentencias (esquema, datos de ejemplo). */
+  exec(sql) {
     try {
-      await conn.beginTransaction();
-      const result = await fn(executor(() => conn));
-      await conn.commit();
-      return result;
+      open().exec(sql);
     } catch (err) {
-      await conn.rollback().catch(() => {});
-      throw err;
-    } finally {
-      conn.release();
+      throw mapError(err);
     }
   },
 
   async close() {
-    if (pool) {
-      await pool.end();
-      pool = null;
+    if (conn) {
+      statements.clear();
+      conn.close();
+      conn = null;
     }
   },
 };
@@ -108,4 +173,4 @@ const DEFAULT_SETTINGS = {
   allow_negative_stock: '0',
 };
 
-module.exports = { db, getSettings, DEFAULT_SETTINGS };
+module.exports = { db, getSettings, DEFAULT_SETTINGS, nowString };

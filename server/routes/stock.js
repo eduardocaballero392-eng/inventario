@@ -78,7 +78,7 @@ router.post('/movements', authorize('almacenero'), async (req, res) => {
       let quantity;
       if (head.type === 'ajuste') {
         if (item.new_stock === null) throw new HttpError(400, 'Indica el stock real contado');
-        const p = await t.get('SELECT stock FROM products WHERE id = ? AND active = 1 FOR UPDATE', [item.product_id]);
+        const p = await t.get('SELECT stock FROM products WHERE id = ? AND active = 1', [item.product_id]);
         if (!p) throw new HttpError(404, 'Producto no encontrado');
         quantity = item.new_stock - p.stock;
         if (quantity === 0) throw new HttpError(400, 'El stock contado es igual al actual; no hay nada que ajustar');
@@ -117,12 +117,12 @@ router.get('/alerts', async (_req, res) => {
     `SELECT p.id, p.code, p.name, p.presentation, p.stock, p.min_stock, c.name AS category_name, s.name AS supplier_name
      FROM products p LEFT JOIN categories c ON c.id = p.category_id LEFT JOIN suppliers s ON s.id = p.supplier_id
      WHERE p.active = 1 AND ${LOW_STOCK_SQL}
-     ORDER BY (p.stock / GREATEST(p.min_stock, 1)) ASC, p.name`
+     ORDER BY (CAST(p.stock AS REAL) / MAX(p.min_stock, 1)) ASC, p.name`
   );
   const expiring = await db.all(
-    `SELECT p.id, p.code, p.name, p.presentation, p.stock, p.expiry_date, DATEDIFF(p.expiry_date, CURDATE()) AS days_left
+    `SELECT p.id, p.code, p.name, p.presentation, p.stock, p.expiry_date, CAST(julianday(p.expiry_date) - julianday(CURDATE()) AS INTEGER) AS days_left
      FROM products p
-     WHERE p.active = 1 AND p.expiry_date IS NOT NULL AND p.expiry_date <= DATE_ADD(CURDATE(), INTERVAL ? DAY)
+     WHERE p.active = 1 AND p.expiry_date IS NOT NULL AND p.expiry_date <= date(CURDATE(), ? || ' days')
      ORDER BY p.expiry_date`,
     [days]
   );

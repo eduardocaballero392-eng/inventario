@@ -21,9 +21,9 @@ router.get('/sales', async (req, res) => {
       `SELECT COALESCE(SUM(i.quantity),0) AS units, COALESCE(SUM(i.unit_cost * i.quantity),0) AS cost
        FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE ${ok}`, p),
     db.get("SELECT COUNT(*) AS count, COALESCE(SUM(total),0) AS total FROM sales s WHERE s.status='anulada' AND s.created_at BETWEEN :fromTs AND :toTs", p),
-    db.all(`SELECT DATE_FORMAT(s.created_at, '%Y-%m-%d') AS day, COUNT(*) AS count, SUM(s.total) AS total FROM sales s WHERE ${ok} GROUP BY day`, p),
+    db.all(`SELECT substr(s.created_at, 1, 10) AS day, COUNT(*) AS count, SUM(s.total) AS total FROM sales s WHERE ${ok} GROUP BY day`, p),
     db.all(
-      `SELECT DATE_FORMAT(s.created_at, '%Y-%m-%d') AS day, SUM(i.unit_cost * i.quantity) AS cost
+      `SELECT substr(s.created_at, 1, 10) AS day, SUM(i.unit_cost * i.quantity) AS cost
        FROM sale_items i JOIN sales s ON s.id = i.sale_id WHERE ${ok} GROUP BY day`, p),
     // La utilidad por producto se calcula sobre el subtotal de línea (antes del descuento global)
     db.all(
@@ -42,7 +42,7 @@ router.get('/sales', async (req, res) => {
     db.all(
       `SELECT COALESCE(MAX(u.full_name), '—') AS name, COUNT(*) AS count, SUM(s.total) AS total
        FROM sales s LEFT JOIN users u ON u.id = s.user_id WHERE ${ok} GROUP BY s.user_id ORDER BY total DESC`, p),
-    db.all(`SELECT HOUR(s.created_at) AS hour, COUNT(*) AS count, SUM(total) AS total FROM sales s WHERE ${ok} GROUP BY hour`, p),
+    db.all(`SELECT CAST(strftime('%H', s.created_at) AS INTEGER) AS hour, COUNT(*) AS count, SUM(total) AS total FROM sales s WHERE ${ok} GROUP BY hour`, p),
   ]);
 
   const dayMap = Object.fromEntries(dayRows.map((r) => [r.day, r]));

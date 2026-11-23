@@ -10,13 +10,13 @@ const { HttpError } = require('./http');
 const LOW_STOCK_SQL = 'p.stock <= p.min_stock';
 
 /**
- * Aplica un movimiento de stock bloqueando la fila del producto (SELECT ... FOR UPDATE),
+ * Aplica un movimiento de stock dentro de la transacción (SQLite admite una sola escritura a la vez),
  * así dos cajas vendiendo a la vez no dejan el stock inconsistente.
  * @param t ejecutor de transacción
  * @param m { productId, type, quantity (con signo), unitCost, reason, reference, supplierId, userId }
  */
 async function applyMovement(t, m, settings) {
-  const product = await t.get('SELECT id, name, stock FROM products WHERE id = ? AND active = 1 FOR UPDATE', [m.productId]);
+  const product = await t.get('SELECT id, name, stock FROM products WHERE id = ? AND active = 1', [m.productId]);
   if (!product) throw new HttpError(404, `Producto #${m.productId} no encontrado`);
 
   const before = product.stock;

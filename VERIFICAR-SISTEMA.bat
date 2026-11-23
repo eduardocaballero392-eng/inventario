@@ -20,19 +20,8 @@ if errorlevel 1 (
   for /f "delims=" %%v in ('node -v') do echo  [OK] Node.js %%v encontrado
 )
 
-echo  [2/8] Verificando MySQL...
-sc query wampmysqld64 >nul 2>nul
-if errorlevel 1 (
-  sc query MySQL >nul 2>nul
-  if errorlevel 1 (
-    echo  [X] MySQL no encontrado
-    set /a ERRORES+=1
-  ) else (
-    echo  [OK] MySQL encontrado
-  )
-) else (
-  echo  [OK] MySQL WAMP encontrado
-)
+echo  [2/8] Base de datos...
+echo  [OK] SQLite integrada ^(no requiere MySQL ni XAMPP^)
 
 echo  [3/8] Verificando node_modules...
 if not exist "node_modules" (
@@ -95,7 +84,6 @@ if %ERRORES% EQU 0 (
   echo.
   echo    Soluciones:
   echo    - Si falta Node.js: instalalo desde nodejs.org
-  echo    - Si falta MySQL: instala WAMP o XAMPP
   echo    - Si falta node_modules: ejecuta INSTALAR.bat
   echo    - Si faltan archivos: descarga el sistema completo
 )
