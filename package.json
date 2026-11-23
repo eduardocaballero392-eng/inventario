@@ -45,15 +45,30 @@
     },
     "win": {
       "target": [
-        "portable"
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "icon": "public/img/icon.png"
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Sistema de Inventario",
+      "uninstallDisplayName": "Sistema de Inventario",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "language": "3082",
+      "installerLanguages": [
+        "es_ES"
+      ],
+      "artifactName": "Instalar-Sistema-de-Inventario-${version}.exe"
     },
     "files": [
       "electron/**/*",
