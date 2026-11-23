@@ -7,12 +7,11 @@ import { $, $$, esc, icon, icons, money, num, fmtDate, relTime, today, animateIn
 import { refreshLowBadge } from '../main.js';
 
 export async function render(root) {
-  const hello = new Date().getHours() < 12 ? 'Buenos días' : new Date().getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
   const canSell = ['admin', 'cajero'].includes(state.user.role);
   const canDelete = state.user.role === 'admin';
   root.innerHTML = `
     <div class="page-head">
-      <div><h2>${hello}, ${esc(state.user.full_name.split(' ')[0])} 👋</h2><p>Este es el resumen de tu negocio hoy, ${fmtDate(today())}.</p></div>
+      <div><h2>Inicio</h2><p>Resumen de tu negocio hoy, ${fmtDate(today())}.</p></div>
       <div class="actions">
         ${canSell ? `<a href="#/pos" class="btn btn-success">${icon('scan-barcode')}Nueva venta</a>` : ''}
       </div>

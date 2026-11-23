@@ -2,7 +2,7 @@
  * Inicialización de la base de datos SQLite.
  *
  * ensureDatabase() se llama al iniciar el servidor: crea las tablas si no existen y,
- * si la base está vacía, deja el usuario cajero (administrador) + categorías básicas (modo "limpio").
+ * si la base está vacía, deja el usuario admin + categorías básicas (modo "limpio").
  *
  * Modo demo (npm run db:setup / db:reset): catálogo de seed.sql + usuarios + ~45 días
  * de ventas simuladas, con un kardex coherente (el stock final coincide con seed.sql).
@@ -15,7 +15,7 @@ const { businessNow } = require('../utils/http');
 const { productArtDataUrl } = require('./product-art');
 
 const USERS = [
-  { username: 'cajero', password: 'cajero123', full_name: 'Cajero', role: 'admin' },
+  { username: 'admin', password: 'admin123', full_name: 'Administrador', role: 'admin' },
 ];
 // Hijos primero (para borrar respetando llaves foráneas)
 const TABLES = ['stock_movements', 'sale_items', 'sales', 'products', 'suppliers', 'categories', 'users', 'settings'];
@@ -53,7 +53,7 @@ async function seedDemo(t) {
   for (const [k, v] of Object.entries(settings)) await t.run('UPDATE settings SET value = ? WHERE name = ?', [v, k]);
 
   const userRows = await t.all('SELECT id, role FROM users');
-  // Un solo usuario (cajero con rol administrador) registra todo el historial
+  // Un solo usuario (admin) registra todo el historial
   const admin = userRows[0].id;
   const cashier = admin;
   const keeper = admin;
