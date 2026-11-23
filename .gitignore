@@ -9,3 +9,6 @@ dist/
 
 # Base de datos SQLite local (datos reales, no subir)
 data/
+
+.vercel
+.env*
