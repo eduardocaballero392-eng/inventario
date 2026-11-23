@@ -61,7 +61,8 @@ router.get('/', async (req, res) => {
     db.all(
       `SELECT s.id, s.number, s.total, s.payment_method, s.status, s.created_at, u.full_name AS user_name,
               (SELECT SUM(quantity) FROM sale_items WHERE sale_id = s.id) AS items_count
-       FROM sales s LEFT JOIN users u ON u.id = s.user_id ORDER BY s.created_at DESC, s.id DESC LIMIT 6`
+       FROM sales s LEFT JOIN users u ON u.id = s.user_id
+       WHERE s.status = 'completada' ORDER BY s.created_at DESC, s.id DESC LIMIT 6`
     ),
     db.all(
       `SELECT m.id, m.type, m.quantity, m.created_at, m.reason, p.name AS product_name, u.full_name AS user_name

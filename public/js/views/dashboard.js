@@ -1,16 +1,15 @@
 /**
- * Panel principal: KPIs, ventas por día, stock crítico, más vendidos y actividad reciente.
+ * Panel principal: KPIs, alertas de stock, más vendidos y últimas ventas (con opción de eliminar).
  */
 import { api } from '../api.js';
 import { state } from '../state.js';
-import { $, $$, esc, icon, icons, money, num, fmtDate, relTime, shortDay, today, animateIn, countUp, emptyState, PAYMENT, toastError } from '../ui.js';
-import { salesAreaChart, theme } from '../charts.js';
-
-let days = 7;
+import { $, $$, esc, icon, icons, money, num, fmtDate, relTime, today, animateIn, countUp, emptyState, PAYMENT, toast, toastError, confirmDialog } from '../ui.js';
+import { refreshLowBadge } from '../main.js';
 
 export async function render(root) {
   const hello = new Date().getHours() < 12 ? 'Buenos días' : new Date().getHours() < 19 ? 'Buenas tardes' : 'Buenas noches';
   const canSell = ['admin', 'cajero'].includes(state.user.role);
+  const canDelete = state.user.role === 'admin';
   root.innerHTML = `
     <div class="page-head">
       <div><h2>${hello}, ${esc(state.user.full_name.split(' ')[0])} 👋</h2><p>Este es el resumen de tu negocio hoy, ${fmtDate(today())}.</p></div>
@@ -21,20 +20,9 @@ export async function render(root) {
     <div class="grid grid-kpi mb" id="kpis">${Array.from({ length: 4 }, () => '<div class="card kpi"><div class="skeleton sk-line" style="width:50%"></div><div class="skeleton" style="height:30px;width:70%;margin-top:14px"></div><div class="skeleton sk-line" style="width:40%;margin-top:12px"></div></div>').join('')}</div>
     <div id="alertsBar"></div>
     <div class="grid grid-2-even mb" id="stockAlerts"></div>
-    <div class="grid grid-2 mb">
-      <div class="card">
-        <div class="card-head">
-          <div><h3>Ventas por día</h3><div class="hint" id="chartHint">Total vendido (ventas completadas)</div></div>
-          <div class="segmented" id="range">
-            ${[7, 30, 90].map((d) => `<button data-d="${d}" class="${d === days ? 'active' : ''}">${d} días</button>`).join('')}
-          </div>
-        </div>
-        <div class="card-body"><div class="chart-box"><canvas id="salesChart" aria-label="Gráfico de ventas por día" role="img"></canvas></div></div>
-      </div>
-      <div class="card">
-        <div class="card-head"><div><h3>Más vendidos</h3><div class="hint">Unidades vendidas este mes</div></div></div>
-        <ul class="list" id="topList"><li class="list-item"><div class="skeleton sk-line w-full"></div></li></ul>
-      </div>
+    <div class="card mb">
+      <div class="card-head"><div><h3>Más vendidos</h3><div class="hint">Unidades vendidas este mes</div></div></div>
+      <ul class="list" id="topList"><li class="list-item"><div class="skeleton sk-line w-full"></div></li></ul>
     </div>
 
     <div class="card">
@@ -45,21 +33,17 @@ export async function render(root) {
       <div class="table-wrap"><table class="table compact"><tbody id="recentSales"></tbody></table></div>
     </div>`;
 
-  const charts = {};
   async function load() {
     let data;
     try {
-      data = await api.get('/dashboard', { days });
+      data = await api.get('/dashboard');
     } catch (err) {
       toastError(err, 'No se pudo cargar el panel');
       return;
     }
-    // Al refrescar se reemplazan los gráficos anteriores (un canvas no admite dos gráficos)
-    Object.values(charts).forEach((c) => c && c.destroy());
     renderKpis(data.kpis);
     renderAlerts(data.kpis);
     await renderStockAlerts();
-    renderSalesChart(data.salesChart);
     renderTop(data.topProducts);
     renderRecent(data.recentSales);
     icons();
@@ -127,18 +111,6 @@ export async function render(root) {
       </div>`;
   }
 
-  function renderSalesChart(series) {
-    const canvas = $('#salesChart');
-    const total = series.reduce((s, d) => s + d.total, 0);
-    $('#chartHint').innerHTML = `Total del periodo: <strong>${money(total)}</strong>`;
-    charts.sales = salesAreaChart(canvas, series.map((d) => shortDay(d.date)), series.map((d) => d.total), {
-      tooltipTitle: (items) => {
-        const d = series[items[0].dataIndex];
-        return `${fmtDate(d.date)} · ${d.count} venta(s)`;
-      },
-    });
-  }
-
   function renderTop(rows) {
     $('#topList').innerHTML = rows.length
       ? rows.map((r, i) => `
@@ -162,18 +134,28 @@ export async function render(root) {
           <td><span class="badge">${icon(p.icon || 'wallet')}${p.label || s.payment_method}</span></td>
           <td>${s.status === 'anulada' ? '<span class="badge badge-red">Anulada</span>' : '<span class="badge badge-green">Completada</span>'}</td>
           <td class="num"><strong>${money(s.total)}</strong></td>
+          ${canDelete ? `<td class="num" style="width:1%"><button class="btn btn-ghost btn-icon btn-sm" data-del="${s.id}" data-num="${esc(s.number)}" title="Eliminar venta" aria-label="Eliminar venta ${esc(s.number)}" style="color:var(--danger)">${icon('trash-2')}</button></td>` : ''}
         </tr>`;
       }).join('')
       : `<tr><td>${emptyState({ iconName: 'receipt-text', title: 'Todavía no hay ventas' })}</td></tr>`;
-  }
 
-  $$('#range button', root).forEach((b) => {
-    b.onclick = () => {
-      days = Number(b.dataset.d);
-      $$('#range button', root).forEach((x) => x.classList.toggle('active', x === b));
-      load();
-    };
-  });
+    $$('[data-del]', root).forEach((b) => {
+      b.onclick = async () => {
+        const ok = await confirmDialog({
+          title: `Eliminar venta ${b.dataset.num}`,
+          message: 'Los productos de esta venta volverán al stock. En Reportes quedará registrada como anulada.',
+          confirmText: 'Eliminar venta',
+        });
+        if (!ok) return;
+        try {
+          await api.post(`/sales/${b.dataset.del}/cancel`, { reason: 'Venta eliminada: el cliente ya no quiso los productos' });
+          toast('success', 'Venta eliminada', 'Los productos volvieron al stock');
+          refreshLowBadge();
+          load();
+        } catch (err) { toastError(err); }
+      };
+    });
+  }
 
   await load();
   // Refresca automáticamente cada 2 minutos
