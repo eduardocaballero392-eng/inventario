@@ -65,8 +65,7 @@ export async function render(root) {
       const res = await api.get('/sales', filters);
       $('#summary').innerHTML = `
         <div class="card kpi tone-green"><div class="kpi-top"><span class="kpi-label">Total vendido</span><span class="kpi-icon">${icon('wallet')}</span></div><div class="kpi-value">${money(res.sum)}</div><div class="kpi-foot">Solo ventas completadas</div></div>
-        <div class="card kpi tone-blue"><div class="kpi-top"><span class="kpi-label">N° de ventas</span><span class="kpi-icon">${icon('receipt-text')}</span></div><div class="kpi-value">${num(res.total)}</div><div class="kpi-foot">${fmtDate(filters.from)} — ${fmtDate(filters.to)}</div></div>
-        <div class="card kpi tone-cyan"><div class="kpi-top"><span class="kpi-label">Ticket promedio</span><span class="kpi-icon">${icon('calculator')}</span></div><div class="kpi-value">${money(res.total ? res.sum / res.total : 0)}</div><div class="kpi-foot">Por venta</div></div>`;
+        <div class="card kpi tone-blue"><div class="kpi-top"><span class="kpi-label">N° de ventas</span><span class="kpi-icon">${icon('receipt-text')}</span></div><div class="kpi-value">${num(res.total)}</div><div class="kpi-foot">${fmtDate(filters.from)} — ${fmtDate(filters.to)}</div></div>`;
       $('tbody', table).innerHTML = res.data.length ? res.data.map((s) => {
         const p = PAYMENT[s.payment_method] || {};
         return `<tr class="${s.status === 'anulada' ? 'row-alert' : ''}" style="cursor:pointer" data-id="${s.id}">
@@ -172,7 +171,7 @@ export async function render(root) {
       await exportPdf(`ventas-${filters.from}-a-${filters.to}`, {
         title: 'Reporte de ventas',
         subtitle: `Del ${fmtDate(filters.from)} al ${fmtDate(filters.to)}`,
-        summary: [['Ventas', num(ok.length)], ['Total vendido', money(total)], ['Ticket promedio', money(ok.length ? total / ok.length : 0)], ['Anuladas', num(data.length - ok.length)]],
+        summary: [['Ventas', num(ok.length)], ['Total vendido', money(total)], ['Anuladas', num(data.length - ok.length)]],
         tables: [{
           head: ['Ticket', 'Fecha', 'Cajero', 'Pago', 'Estado', 'Total'],
           body: data.map((s) => [s.number, `${fmtDate(s.created_at)} ${fmtTime(s.created_at)}`, s.user_name || '', PAYMENT[s.payment_method]?.label, s.status, money(s.total)]),

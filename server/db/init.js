@@ -42,7 +42,7 @@ async function bulkInsert(t, table, cols, rows) {
 }
 
 // ---------- datos de demostración ----------
-async function seedDemo(t) {
+async function seedDemo(t, { history = true } = {}) {
   db.exec(fs.readFileSync(path.join(__dirname, 'seed.sql'), 'utf8'));
   const settings = {
     business_name: 'Bodega Don Pepe',
@@ -65,7 +65,7 @@ async function seedDemo(t) {
   const target = Object.fromEntries(products.map((p) => [p.id, p.stock])); // stock final deseado
 
   const popularity = { 1: 5, 2: 6, 3: 3, 4: 2, 5: 1.5, 6: 2, 7: 1 };
-  const DAYS = 45;
+  const DAYS = history ? 45 : 0; // sin historial: catálogo con stock y cero ventas
   const now = businessNow();
   const events = []; // { at: Date, ... } se ordenan cronológicamente
 
@@ -99,7 +99,7 @@ async function seedDemo(t) {
     { code: '7750182001017', qty: 1, reason: 'Envase dañado', d: 6 },
   ]
     .map((m) => ({ ...m, product: products.find((p) => p.code === m.code) }))
-    .filter((m) => m.product);
+    .filter((m) => history && m.product);
 
   // 3) Consumo neto por producto -> cantidad de la entrada inicial
   const consumed = {};
@@ -111,7 +111,7 @@ async function seedDemo(t) {
 
   const start = new Date(now);
   start.setUTCDate(now.getUTCDate() - DAYS);
-  start.setUTCHours(7, 30, 0);
+  if (history) start.setUTCHours(7, 30, 0); // sin historial: la entrada inicial queda con la hora actual
   for (const p of products) {
     const qty = target[p.id] + (consumed[p.id] || 0);
     if (qty > 0) events.push({ at: start, productId: p.id, type: 'entrada', qty, cost: p.purchase_price, reason: 'Inventario inicial', ref: 'INV-INICIAL', supplier: p.supplier_id, user: keeper });
@@ -178,10 +178,10 @@ async function seedDemo(t) {
 
 /**
  * Crea las tablas y, si no hay usuarios, carga los datos iniciales.
- * @param {{ demo?: boolean, reset?: boolean }} opts
+ * @param {{ demo?: boolean, reset?: boolean, history?: boolean }} opts  history=false: catálogo sin ventas
  * @returns {{ created: boolean, demo?: object }}
  */
-async function ensureDatabase({ demo = false, reset = false } = {}) {
+async function ensureDatabase({ demo = false, reset = false, history = true } = {}) {
   if (reset) {
     db.exec('PRAGMA foreign_keys = OFF;');
     for (const table of TABLES) db.exec(`DROP TABLE IF EXISTS ${table};`);
@@ -204,7 +204,7 @@ async function ensureDatabase({ demo = false, reset = false } = {}) {
       await t.run('INSERT INTO users (username, password_hash, full_name, role) VALUES (?, ?, ?, ?)', [u.username, hashes[i], u.full_name, u.role]);
     }
     if (demo) {
-      demoResult = await seedDemo(t);
+      demoResult = await seedDemo(t, { history });
     } else {
       await t.run("INSERT INTO categories (name, color) VALUES ('Gaseosas','#2563eb'), ('Cervezas','#d97706'), ('Aguas','#0891b2'), ('Otros','#64748b')");
     }
