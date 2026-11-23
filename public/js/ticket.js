@@ -48,9 +48,8 @@ export function ticketHtml(sale) {
     <table>${items}</table>
     <hr>
     <table>
-      ${Number(sale.discount) ? `<tr><td>Subtotal</td><td class="r">${money(gross)}</td></tr><tr><td>Descuento</td><td class="r">-${money(sale.discount)}</td></tr>` : ''}
-      <tr><td>Op. gravada</td><td class="r">${money(sale.subtotal)}</td></tr>
-      <tr><td>${esc(s.tax_name || 'IGV')} (${esc(s.tax_rate || 18)}%)</td><td class="r">${money(sale.tax)}</td></tr>
+      <tr><td>Subtotal</td><td class="r">${money(gross)}</td></tr>
+      ${Number(sale.discount) ? `<tr><td>Descuento</td><td class="r">-${money(sale.discount)}</td></tr>` : ''}
       <tr class="tot"><td>TOTAL</td><td class="r">${money(sale.total)}</td></tr>
     </table>
     <hr>

@@ -110,9 +110,8 @@ export async function render(root) {
           <tbody>${s.items.map((i) => `<tr><td><strong>${esc(i.product_name)}</strong><div class="muted mono">${esc(i.product_code)}</div></td><td class="num">${num(i.quantity)}</td><td class="num">${money(i.unit_price)}</td><td class="num fw-6">${money(i.subtotal)}</td></tr>`).join('')}</tbody>
         </table></div>
         <div class="cart-summary" style="border-radius:0 0 12px 12px">
-          ${Number(s.discount) ? `<div class="sum-row"><span>Subtotal</span><span>${money(gross)}</span></div><div class="sum-row"><span>Descuento</span><span>-${money(s.discount)}</span></div>` : ''}
-          <div class="sum-row"><span>Op. gravada</span><span>${money(s.subtotal)}</span></div>
-          <div class="sum-row"><span>${esc(state.settings?.tax_name || 'IGV')}</span><span>${money(s.tax)}</span></div>
+          <div class="sum-row"><span>Subtotal</span><span>${money(gross)}</span></div>
+          ${Number(s.discount) ? `<div class="sum-row"><span>Descuento</span><span>-${money(s.discount)}</span></div>` : ''}
           <div class="sum-total"><span>Total</span><strong style="font-size:22px">${money(s.total)}</strong></div>
           ${s.payment_method === 'efectivo' ? `<div class="sum-row mt-2"><span>Recibido / vuelto</span><span>${money(s.amount_received)} / ${money(s.change_given)}</span></div>` : ''}
         </div></div>`;
@@ -158,7 +157,7 @@ export async function render(root) {
       const data = await fetchAll();
       await exportExcel(`ventas-${filters.from}-a-${filters.to}`, [{
         name: 'Ventas',
-        rows: data.map((s) => ({ Ticket: s.number, Fecha: s.created_at, Cajero: s.user_name || '', Productos: s.items_count, 'Método de pago': PAYMENT[s.payment_method]?.label, Subtotal: s.subtotal, Impuesto: s.tax, Descuento: s.discount, Total: s.total, Estado: s.status, Cliente: s.customer_name || '', Documento: s.customer_doc || '' })),
+        rows: data.map((s) => ({ Ticket: s.number, Fecha: s.created_at, Cajero: s.user_name || '', Productos: s.items_count, 'Método de pago': PAYMENT[s.payment_method]?.label, Total: s.total, Estado: s.status, Cliente: s.customer_name || '', Documento: s.customer_doc || '' })),
       }]);
     } catch (err) { toastError(err); }
   });
