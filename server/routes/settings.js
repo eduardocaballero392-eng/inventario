@@ -5,6 +5,7 @@
  */
 const express = require('express');
 const { db, getSettings } = require('../db');
+const config = require('../config');
 const { authenticate, authorize } = require('../middleware/auth');
 const { HttpError, validate } = require('../utils/http');
 
@@ -40,7 +41,7 @@ async function publicSettings() {
 // ---------- Rutas públicas (pantalla de login) ----------
 router.get('/public', async (_req, res) => {
   const s = await getSettings();
-  res.json({ business_name: s.business_name, has_logo: Boolean(s.business_logo) });
+  res.json({ business_name: s.business_name, has_logo: Boolean(s.business_logo), demo: config.IS_VERCEL });
 });
 
 router.get('/logo', async (_req, res) => {

@@ -1,0 +1,8 @@
+dist/
+data/
+electron/
+*.bat
+*.vbs
+*.txt
+*.md
+.env

@@ -10,8 +10,10 @@ require('dotenv').config({ path: path.resolve(__dirname, '..', '.env'), quiet: t
 const ROOT = path.resolve(__dirname, '..');
 const IS_VERCEL = Boolean(process.env.VERCEL);
 
-// Archivo de la base de datos SQLite
-const DB_FILE = path.resolve(process.env.DB_FILE || path.join(ROOT, 'data', 'inventario.db'));
+// Archivo de la base de datos SQLite.
+// En Vercel solo se puede escribir en /tmp (temporal: se reinicia con cada arranque en frío).
+const DEFAULT_DB = IS_VERCEL ? '/tmp/inventario.db' : path.join(ROOT, 'data', 'inventario.db');
+const DB_FILE = path.resolve(process.env.DB_FILE || DEFAULT_DB);
 
 /**
  * Secreto para firmar las sesiones. Si no se define JWT_SECRET, se genera uno aleatorio
@@ -19,6 +21,11 @@ const DB_FILE = path.resolve(process.env.DB_FILE || path.join(ROOT, 'data', 'inv
  */
 function loadJwtSecret() {
   if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (IS_VERCEL) {
+    // Cada instancia de Vercel tiene su propio /tmp: sin una clave fija, una sesión iniciada
+    // en una instancia sería rechazada por otra. Define JWT_SECRET en el proyecto de Vercel.
+    throw new Error('Falta la variable de entorno JWT_SECRET en Vercel');
+  }
   const file = path.join(path.dirname(DB_FILE), '.jwt-secret');
   try {
     const saved = fs.readFileSync(file, 'utf8').trim();
