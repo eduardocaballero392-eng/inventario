@@ -36,25 +36,16 @@ export async function render(root) {
         </div>
       </div>
 
-      <div class="grid grid-3 mb">
-        <div class="card">
-          <div class="card-head"><h3>${icon('coins')} Moneda e impuestos</h3></div>
-          <div class="card-body form-grid">
-            <div class="field"><label>Símbolo</label><input class="input" name="currency_symbol" maxlength="5" value="${esc(s.currency_symbol)}"></div>
-            <div class="field"><label>Código</label><input class="input" name="currency_code" maxlength="3" value="${esc(s.currency_code)}"></div>
-            <div class="field"><label>Impuesto</label><input class="input" name="tax_name" maxlength="10" value="${esc(s.tax_name)}"></div>
-            <div class="field"><label>Tasa (%)</label><input class="input" name="tax_rate" type="number" min="0" max="100" step="0.01" value="${esc(s.tax_rate)}"></div>
-            <div class="span-2"><label class="switch"><input type="checkbox" name="tax_included" ${s.tax_included === '1' ? 'checked' : ''}><span class="track"></span><span>Los precios de venta <strong>incluyen</strong> el impuesto</span></label></div>
-          </div>
-        </div>
-        <div class="card">
-          <div class="card-head"><h3>${icon('receipt-text')} Ticket de venta</h3></div>
-          <div class="card-body form-grid">
-            <div class="field"><label>Serie</label><input class="input" name="ticket_series" maxlength="6" value="${esc(s.ticket_series)}"></div>
-            <div class="field"><label>Próximo número</label><input class="input" value="${esc(s.ticket_next_number)}" disabled></div>
-            <div class="field span-2"><label>Mensaje al pie</label><textarea class="textarea" name="ticket_footer" maxlength="200" style="min-height:64px">${esc(s.ticket_footer)}</textarea></div>
-          </div>
-        </div>
+      <!-- Moneda, impuesto y ticket: no se muestran, pero se conservan al guardar -->
+      <input type="hidden" name="currency_symbol" value="${esc(s.currency_symbol)}">
+      <input type="hidden" name="currency_code" value="${esc(s.currency_code)}">
+      <input type="hidden" name="tax_name" value="${esc(s.tax_name)}">
+      <input type="hidden" name="tax_rate" value="${esc(s.tax_rate)}">
+      <input type="checkbox" name="tax_included" hidden ${s.tax_included === '1' ? 'checked' : ''}>
+      <input type="hidden" name="ticket_series" value="${esc(s.ticket_series)}">
+      <input type="hidden" name="ticket_footer" value="${esc(s.ticket_footer)}">
+
+      <div class="mb">
         <div class="card">
           <div class="card-head"><h3>${icon('package')} Inventario</h3></div>
           <div class="card-body form-grid">

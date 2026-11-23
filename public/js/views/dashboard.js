@@ -18,19 +18,19 @@ export async function render(root) {
       </div>
     </div>
     <div class="grid grid-kpi mb" id="kpis">${Array.from({ length: 4 }, () => '<div class="card kpi"><div class="skeleton sk-line" style="width:50%"></div><div class="skeleton" style="height:30px;width:70%;margin-top:14px"></div><div class="skeleton sk-line" style="width:40%;margin-top:12px"></div></div>').join('')}</div>
-    <div id="alertsBar"></div>
     <div class="grid grid-2-even mb" id="stockAlerts"></div>
-    <div class="card mb">
-      <div class="card-head"><div><h3>Más vendidos</h3><div class="hint">Unidades vendidas este mes</div></div></div>
-      <ul class="list" id="topList"><li class="list-item"><div class="skeleton sk-line w-full"></div></li></ul>
-    </div>
-
-    <div class="card">
-      <div class="card-head">
-        <div><h3>Últimas ventas</h3></div>
-        ${canSell ? `<a href="#/sales" class="btn btn-ghost btn-sm">Ver historial${icon('arrow-right')}</a>` : ''}
+    <div class="grid grid-2">
+      <div class="card">
+        <div class="card-head">
+          <div><h3>Últimas ventas</h3></div>
+          ${canSell ? `<a href="#/sales" class="btn btn-ghost btn-sm">Ver historial${icon('arrow-right')}</a>` : ''}
+        </div>
+        <div class="table-wrap"><table class="table compact"><tbody id="recentSales"></tbody></table></div>
       </div>
-      <div class="table-wrap"><table class="table compact"><tbody id="recentSales"></tbody></table></div>
+      <div class="card">
+        <div class="card-head"><div><h3>Más vendidos</h3><div class="hint">Este mes</div></div></div>
+        <ul class="list" id="topList"><li class="list-item"><div class="skeleton sk-line w-full"></div></li></ul>
+      </div>
     </div>`;
 
   async function load() {
@@ -42,7 +42,6 @@ export async function render(root) {
       return;
     }
     renderKpis(data.kpis);
-    renderAlerts(data.kpis);
     await renderStockAlerts();
     renderTop(data.topProducts);
     renderRecent(data.recentSales);
@@ -72,17 +71,6 @@ export async function render(root) {
     animateIn($$('#kpis .kpi'), { y: 16, stagger: 0.07 });
   }
 
-  function renderAlerts(k) {
-    const parts = [];
-    if (k.out_of_stock) parts.push(`<strong>${k.out_of_stock}</strong> producto(s) agotado(s)`);
-    if (k.low_stock) parts.push(`<strong>${k.low_stock}</strong> con stock bajo`);
-    if (k.expiring) parts.push(`<strong>${k.expiring}</strong> por vencer pronto`);
-    $('#alertsBar').innerHTML = parts.length
-      ? `<div class="alert alert-warning mb">${icon('bell-ring')}<div style="flex:1">Atención: ${parts.join(', ')}.</div>
-         <a class="btn btn-sm btn-outline" href="#/products?status=${k.expiring && !k.low_stock && !k.out_of_stock ? 'expiring' : 'alert'}">Revisar</a></div>`
-      : '';
-  }
-
   /** Alertas de stock bajo / agotados y productos por vencer (antes en Control de stock). */
   async function renderStockAlerts() {
     let a;
@@ -92,21 +80,23 @@ export async function render(root) {
       $('#stockAlerts').innerHTML = '';
       return;
     }
+    const MAX = 5;
+    const more = (n, href) => (n > MAX ? `<a href="${href}" class="btn btn-ghost btn-sm">Ver los ${n}${icon('arrow-right')}</a>` : '');
     $('#stockAlerts').innerHTML = `
       <div class="card">
         <div class="card-head"><div><h3>${icon('triangle-alert')} Stock bajo y agotados</h3><div class="hint">${a.low.length} producto(s) por reponer</div></div>
-          ${a.low.length ? `<a href="#/products?status=alert" class="btn btn-ghost btn-sm">Ver todos${icon('arrow-right')}</a>` : ''}</div>
-        ${a.low.length ? `<div class="table-wrap"><table class="table compact"><thead><tr><th>Producto</th><th class="num">Stock</th><th class="num">Mín.</th><th class="hide-sm">Proveedor</th></tr></thead><tbody>
-          ${a.low.map((p) => `<tr class="${p.stock <= 0 ? 'row-alert' : 'row-warn'}"><td><strong>${esc(p.name)}</strong><div class="muted">${esc(p.category_name || '')}</div></td>
-            <td class="num fw-7 ${p.stock <= 0 ? 'text-danger' : 'text-warning'}">${num(p.stock)}</td><td class="num">${num(p.min_stock)}</td><td class="hide-sm muted">${esc(p.supplier_name || '—')}</td></tr>`).join('')}
+          ${more(a.low.length, '#/products?status=alert')}</div>
+        ${a.low.length ? `<div class="table-wrap"><table class="table compact"><thead><tr><th>Producto</th><th class="num">Stock / mín.</th></tr></thead><tbody>
+          ${a.low.slice(0, MAX).map((p) => `<tr><td><strong>${esc(p.name)}</strong></td>
+            <td class="num"><strong class="${p.stock <= 0 ? 'text-danger' : 'text-warning'}">${p.stock <= 0 ? 'Agotado' : num(p.stock)}</strong> <span class="muted">/ ${num(p.min_stock)}</span></td></tr>`).join('')}
         </tbody></table></div>` : emptyState({ iconName: 'circle-check', title: 'Todo el stock está en orden' })}
       </div>
       <div class="card">
-        <div class="card-head"><div><h3>${icon('calendar-clock')} Por vencer</h3><div class="hint">Vencen en los próximos ${a.expiry_days} días</div></div></div>
-        ${a.expiring.length ? `<div class="table-wrap"><table class="table compact"><thead><tr><th>Producto</th><th>Vence</th><th class="num">Stock</th></tr></thead><tbody>
-          ${a.expiring.map((p) => `<tr class="${p.days_left < 0 ? 'row-alert' : 'row-warn'}"><td><strong>${esc(p.name)}</strong></td>
-            <td>${fmtDate(p.expiry_date)}<div class="muted ${p.days_left < 0 ? 'text-danger' : 'text-warning'}">${p.days_left < 0 ? `Vencido hace ${Math.abs(p.days_left)} día(s)` : p.days_left === 0 ? 'Vence hoy' : `En ${p.days_left} día(s)`}</div></td>
-            <td class="num">${num(p.stock)}</td></tr>`).join('')}
+        <div class="card-head"><div><h3>${icon('calendar-clock')} Por vencer</h3><div class="hint">Próximos ${a.expiry_days} días</div></div>
+          ${more(a.expiring.length, '#/products?status=expiring')}</div>
+        ${a.expiring.length ? `<div class="table-wrap"><table class="table compact"><thead><tr><th>Producto</th><th class="num">Vence</th></tr></thead><tbody>
+          ${a.expiring.slice(0, MAX).map((p) => `<tr><td><strong>${esc(p.name)}</strong></td>
+            <td class="num"><strong class="${p.days_left < 0 ? 'text-danger' : 'text-warning'}">${p.days_left < 0 ? 'Vencido' : p.days_left === 0 ? 'Hoy' : `En ${p.days_left} día(s)`}</strong></td></tr>`).join('')}
         </tbody></table></div>` : emptyState({ iconName: 'calendar-check', title: 'Ningún producto por vencer' })}
       </div>`;
   }
@@ -116,7 +106,7 @@ export async function render(root) {
       ? rows.map((r, i) => `
         <li class="list-item">
           <span class="rank ${i === 0 ? 'r1' : ''}">${i + 1}</span>
-          <div class="grow"><strong>${esc(r.name)}</strong><small>${money(r.total)} vendidos</small></div>
+          <div class="grow"><strong>${esc(r.name)}</strong><small>${money(r.total)}</small></div>
           <span class="badge badge-blue">${num(r.quantity)} und.</span>
         </li>`).join('')
       : `<li>${emptyState({ iconName: 'chart-bar', title: 'Aún no hay ventas este mes' })}</li>`;
@@ -129,10 +119,7 @@ export async function render(root) {
         const p = PAYMENT[s.payment_method] || {};
         return `<tr>
           <td><strong class="mono">${esc(s.number)}</strong><div class="muted">${relTime(s.created_at)}</div></td>
-          <td class="hide-sm">${esc(s.user_name || '—')}</td>
-          <td class="hide-sm">${num(s.items_count)} und.</td>
           <td><span class="badge">${icon(p.icon || 'wallet')}${p.label || s.payment_method}</span></td>
-          <td>${s.status === 'anulada' ? '<span class="badge badge-red">Anulada</span>' : '<span class="badge badge-green">Completada</span>'}</td>
           <td class="num"><strong>${money(s.total)}</strong></td>
           ${canDelete ? `<td class="num" style="width:1%"><button class="btn btn-ghost btn-icon btn-sm" data-del="${s.id}" data-num="${esc(s.number)}" title="Eliminar venta" aria-label="Eliminar venta ${esc(s.number)}" style="color:var(--danger)">${icon('trash-2')}</button></td>` : ''}
         </tr>`;

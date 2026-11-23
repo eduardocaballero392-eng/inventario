@@ -9,8 +9,6 @@ INSERT INTO categories (id, name, color) VALUES
   (2, 'Cervezas',     '#d97706'),
   (3, 'Aguas',        '#0891b2'),
   (4, 'Energizantes', '#7c3aed'),
-  (5, 'Jugos',        '#16a34a'),
-  (6, 'Snacks',       '#db2777'),
   (7, 'Otros',        '#64748b');
 
 INSERT INTO suppliers (id, name, ruc, phone, email, address, contact) VALUES
@@ -59,15 +57,15 @@ INSERT INTO products (code, name, category_id, brand, presentation, purchase_pri
   ('9002490100070', 'Red Bull 250 ml',             4, 'Red Bull',    'Lata 250 ml',     4.50,  6.50,  15, 12, 1, date(CURDATE(), '+240 days')),
   ('7750182501012', 'Monster Energy 473 ml',       4, 'Monster',     'Lata 473 ml',     5.20,  7.50,   4, 10, 1, date(CURDATE(), '+230 days')),
 
-  ('7750182601013', 'Frugos Durazno 1 L',          5, 'Frugos',      'Caja 1 L',        3.20,  4.80,  20,  8, 1, date(CURDATE(), '+25 days')),
-  ('7750182601020', 'Pulp Durazno 315 ml',         5, 'Pulp',        'Botella 315 ml',  1.10,  1.80,  36, 12, 1, date(CURDATE(), '+60 days')),
-  ('7751271201013', 'Cifrut Citrus 500 ml',        5, 'Cifrut',      'Botella 500 ml',  1.00,  1.70,  30, 12, 1, date(CURDATE(), '+70 days')),
+  ('7750182601013', 'Frugos Durazno 1 L',          7, 'Frugos',      'Caja 1 L',        3.20,  4.80,  20,  8, 1, date(CURDATE(), '+25 days')),
+  ('7750182601020', 'Pulp Durazno 315 ml',         7, 'Pulp',        'Botella 315 ml',  1.10,  1.80,  36, 12, 1, date(CURDATE(), '+60 days')),
+  ('7751271201013', 'Cifrut Citrus 500 ml',        7, 'Cifrut',      'Botella 500 ml',  1.00,  1.70,  30, 12, 1, date(CURDATE(), '+70 days')),
 
-  ('7750168001015', 'Papas Lays Clásicas 42 g',    6, 'Lays',        'Bolsa 42 g',      1.40,  2.20,  40, 15, 4, date(CURDATE(), '+75 days')),
-  ('7750168002012', 'Doritos Queso 42 g',          6, 'Doritos',     'Bolsa 42 g',      1.40,  2.20,  35, 15, 4, date(CURDATE(), '+75 days')),
-  ('7750168003019', 'Cuates Picantes 70 g',        6, 'Cuates',      'Bolsa 70 g',      1.00,  1.50,  28, 10, 4, date(CURDATE(), '+60 days')),
-  ('7750168004016', 'Maní Salado 100 g',           6, 'Karinto',     'Bolsa 100 g',     1.80,  3.00,  18,  8, 4, date(CURDATE(), '+120 days')),
-  ('7750168005013', 'Chifles Piuranos 90 g',       6, 'Inka Chips',  'Bolsa 90 g',      2.20,  3.50,   7,  8, 4, date(CURDATE(), '+45 days')),
+  ('7750168001015', 'Papas Lays Clásicas 42 g',    7, 'Lays',        'Bolsa 42 g',      1.40,  2.20,  40, 15, 4, date(CURDATE(), '+75 days')),
+  ('7750168002012', 'Doritos Queso 42 g',          7, 'Doritos',     'Bolsa 42 g',      1.40,  2.20,  35, 15, 4, date(CURDATE(), '+75 days')),
+  ('7750168003019', 'Cuates Picantes 70 g',        7, 'Cuates',      'Bolsa 70 g',      1.00,  1.50,  28, 10, 4, date(CURDATE(), '+60 days')),
+  ('7750168004016', 'Maní Salado 100 g',           7, 'Karinto',     'Bolsa 100 g',     1.80,  3.00,  18,  8, 4, date(CURDATE(), '+120 days')),
+  ('7750168005013', 'Chifles Piuranos 90 g',       7, 'Inka Chips',  'Bolsa 90 g',      2.20,  3.50,   7,  8, 4, date(CURDATE(), '+45 days')),
 
   ('PRD-HIELO-5K',  'Hielo en Bolsa 5 kg',         7, 'Genérico',    'Bolsa 5 kg',      2.50,  5.00,  15,  5, NULL, NULL),
   ('PRD-VASOS-50',  'Vasos Descartables x50',      7, 'Genérico',    'Paquete x50',     3.00,  5.00,  12,  4, 4, NULL),
