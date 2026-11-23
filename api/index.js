@@ -2,8 +2,10 @@
  * Punto de entrada de Vercel (función serverless).
  * vercel.json redirige todas las rutas /api/* aquí.
  *
- * Versión web de demostración: la base SQLite vive en /tmp, así que en cada arranque
- * en frío se crea de nuevo con el catálogo de ejemplo (productos con stock) y sin ventas.
+ * Versión web: los datos viven en Turso (base en la nube, permanente). Al arrancar solo se
+ * verifica que existan las tablas; si la base estuviera vacía se carga el catálogo de ejemplo.
+ * (Sin credenciales de Turso se usaría SQLite en /tmp, que se reinicia en cada arranque
+ * en frío.)
  */
 const app = require('../server/app');
 const { ensureDatabase } = require('../server/db/init');
