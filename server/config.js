@@ -48,5 +48,10 @@ module.exports = {
   // Zona horaria del negocio (Perú = -05:00). Se usa para NOW(), CURDATE() y el cálculo de "hoy".
   TZ_OFFSET: process.env.TZ_OFFSET || '-05:00',
 
-  db: { file: DB_FILE },
+  db: {
+    file: DB_FILE,
+    // Base en la nube (Turso) para la versión web; si no se definen se usa el archivo local
+    url: process.env.TURSO_DATABASE_URL || '',
+    authToken: process.env.TURSO_AUTH_TOKEN || '',
+  },
 };

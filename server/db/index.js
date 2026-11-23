@@ -105,12 +105,20 @@ const executor = {
     const r = call('run', sql, params);
     return { insertId: Number(r.lastInsertRowid), affectedRows: Number(r.changes) };
   },
+  /** Ejecuta un script SQL con varias sentencias (esquema, datos de ejemplo). */
+  async exec(sql) {
+    try {
+      open().exec(sql);
+    } catch (err) {
+      throw mapError(err);
+    }
+  },
 };
 
 // Las transacciones se ejecutan una por una (SQLite tiene una sola conexión de escritura)
 let queue = Promise.resolve();
 
-const db = {
+const localDb = {
   ...executor,
 
   /** Ejecuta `fn` dentro de una transacción; hace rollback si algo falla. */
@@ -131,15 +139,6 @@ const db = {
     return p;
   },
 
-  /** Ejecuta un script SQL con varias sentencias (esquema, datos de ejemplo). */
-  exec(sql) {
-    try {
-      open().exec(sql);
-    } catch (err) {
-      throw mapError(err);
-    }
-  },
-
   async close() {
     if (conn) {
       statements.clear();
@@ -148,6 +147,9 @@ const db = {
     }
   },
 };
+
+// Versión web: si hay credenciales de Turso se usa la base en la nube; si no, el archivo SQLite local
+const db = config.db.url ? require('./remote').createRemoteDb() : localDb;
 
 /** Lee toda la configuración del negocio como objeto { clave: valor }. */
 async function getSettings(t = db) {

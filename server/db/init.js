@@ -43,7 +43,7 @@ async function bulkInsert(t, table, cols, rows) {
 
 // ---------- datos de demostración ----------
 async function seedDemo(t, { history = true } = {}) {
-  db.exec(fs.readFileSync(path.join(__dirname, 'seed.sql'), 'utf8'));
+  await t.exec(fs.readFileSync(path.join(__dirname, 'seed.sql'), 'utf8'));
   const settings = {
     business_name: 'Bodega Don Pepe',
     business_ruc: '20612345678',
@@ -183,15 +183,15 @@ async function seedDemo(t, { history = true } = {}) {
  */
 async function ensureDatabase({ demo = false, reset = false, history = true } = {}) {
   if (reset) {
-    db.exec('PRAGMA foreign_keys = OFF;');
-    for (const table of TABLES) db.exec(`DROP TABLE IF EXISTS ${table};`);
-    db.exec('PRAGMA foreign_keys = ON;');
+    await db.exec('PRAGMA foreign_keys = OFF;');
+    for (const table of TABLES) await db.exec(`DROP TABLE IF EXISTS ${table};`);
+    await db.exec('PRAGMA foreign_keys = ON;');
   }
 
-  db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
-  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
-    await db.run('INSERT OR IGNORE INTO settings (name, value) VALUES (?, ?)', [k, v]);
-  }
+  await db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  // Valores por defecto en una sola consulta (en la nube cada consulta es un viaje de red)
+  const defaults = Object.entries(DEFAULT_SETTINGS);
+  await db.run(`INSERT OR IGNORE INTO settings (name, value) VALUES ${defaults.map(() => '(?, ?)').join(', ')}`, defaults.flat());
 
   const { n } = await db.get('SELECT COUNT(*) AS n FROM users');
   if (n > 0) return { created: false };
