@@ -1,13 +1,13 @@
 /**
  * Gestión de productos: listado con filtros/orden/paginación, CRUD, imagen,
- * kardex por producto, categorías e importación/exportación Excel o CSV.
+ * kardex por producto y categorías.
  */
 import { api } from '../api.js';
 import { can, state } from '../state.js';
 import {
   $, $$, esc, icon, icons, money, num, fmtDate, fmtTime, debounce, toast, toastError, openModal, confirmDialog,
   withLoading, formData, showErrors, check, req, minNum, isInt, tableHead, skeletonRows, emptyState,
-  renderPagination, stockBadge, stockMeter, productThumb, animateIn, exportExcel, exportPdf, loadXlsx,
+  renderPagination, stockBadge, stockMeter, productThumb, animateIn,
   resizeImage, MOVEMENT,
 } from '../ui.js';
 import { refreshLowBadge } from '../main.js';
@@ -30,16 +30,7 @@ export async function render(root, params) {
       <div><h2>Productos</h2><p>Catálogo, precios y existencias de tu negocio.</p></div>
       <div class="actions">
         ${can('products.write') ? `
-          <button class="btn btn-outline" id="catBtn">${icon('tags')}Categorías</button>
-          <button class="btn btn-outline" id="importBtn">${icon('upload')}Importar</button>` : ''}
-        <div class="dropdown">
-          <button class="btn btn-outline" id="exportBtn">${icon('download')}Exportar</button>
-          <div class="dropdown-menu" id="exportMenu" hidden>
-            <button data-exp="xlsx">${icon('file-spreadsheet')}Excel (.xlsx)</button>
-            <button data-exp="csv">${icon('file-text')}CSV</button>
-            <button data-exp="pdf">${icon('file-type')}PDF</button>
-          </div>
-        </div>
+          <button class="btn btn-outline" id="catBtn">${icon('tags')}Categorías</button>` : ''}
         ${can('products.write') ? `<button class="btn btn-primary" id="newBtn">${icon('plus')}Nuevo producto</button>` : ''}
       </div>
     </div>
@@ -73,7 +64,7 @@ export async function render(root, params) {
   async function loadLookups() {
     [categories, suppliers] = await Promise.all([
       api.get('/categories'),
-      showCost || state.user.role === 'almacenero' ? api.get('/suppliers', { limit: 'all' }).then((r) => r.data).catch(() => []) : Promise.resolve([]),
+      api.get('/suppliers', { limit: 'all' }).then((r) => r.data).catch(() => []),
     ]);
     $('#cat').innerHTML = `<option value="">Todas las categorías</option>${categories.map((c) => `<option value="${c.id}">${esc(c.name)} (${c.product_count})</option>`).join('')}`;
     $('#cat').value = filters.category_id;
@@ -178,7 +169,7 @@ export async function render(root, params) {
         <div class="field span-2"><label>Proveedor</label><select class="select" name="supplier_id"><option value="">Sin proveedor</option>${suppliers.map((s) => `<option value="${s.id}" ${p?.supplier_id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
 
         <div class="form-section">Precios y stock</div>
-        <div class="field"><label>Precio de compra <span class="req">*</span></label><div class="input-group"><span class="addon">${esc(state.settings?.currency_symbol || 'S/')}</span><input class="input" name="purchase_price" type="number" step="0.01" min="0" inputmode="decimal" value="${p?.purchase_price ?? ''}" placeholder="0.00"></div></div>
+        ${showCost ? `<div class="field"><label>Precio de compra <span class="req">*</span></label><div class="input-group"><span class="addon">${esc(state.settings?.currency_symbol || 'S/')}</span><input class="input" name="purchase_price" type="number" step="0.01" min="0" inputmode="decimal" value="${p?.purchase_price ?? ''}" placeholder="0.00"></div></div>` : ''}
         <div class="field"><label>Precio de venta <span class="req">*</span></label><div class="input-group"><span class="addon">${esc(state.settings?.currency_symbol || 'S/')}</span><input class="input" name="sale_price" type="number" step="0.01" min="0" inputmode="decimal" value="${p?.sale_price ?? ''}" placeholder="0.00"></div><span class="help" id="marginHelp"></span></div>
         ${isNew
           ? '<div class="field"><label>Stock inicial</label><input class="input" name="stock" type="number" min="0" step="1" inputmode="numeric" value="0"><span class="help">Se registrará como entrada en el kardex</span></div>'
@@ -194,6 +185,7 @@ export async function render(root, params) {
     const file = $('#file', m.el);
 
     const updateMargin = () => {
+      if (!showCost) return;
       const pc = Number(form.purchase_price.value);
       const pv = Number(form.sale_price.value);
       const h = $('#marginHelp', m.el);
@@ -202,7 +194,7 @@ export async function render(root, params) {
         h.innerHTML = `Ganancia por unidad: <strong class="${g >= 0 ? 'text-success' : 'text-danger'}">${money(g)} (${((g / pv) * 100).toFixed(1)}%)</strong>`;
       } else h.textContent = '';
     };
-    form.purchase_price.oninput = updateMargin;
+    if (showCost) form.purchase_price.oninput = updateMargin;
     form.sale_price.oninput = updateMargin;
     updateMargin();
 
@@ -233,13 +225,13 @@ export async function render(root, params) {
       const d = formData(form);
       const errors = check(d, {
         name: [req('El nombre'), (v) => (v.length < 2 ? 'El nombre es muy corto' : null)],
-        purchase_price: [req('El precio de compra'), minNum('El precio de compra')],
+        ...(showCost ? { purchase_price: [req('El precio de compra'), minNum('El precio de compra')] } : {}),
         sale_price: [req('El precio de venta'), minNum('El precio de venta')],
         min_stock: [minNum('El stock mínimo'), isInt('El stock mínimo')],
         ...(isNew ? { stock: [minNum('El stock'), isInt('El stock')] } : {}),
       });
       if (errors) return showErrors(form, errors);
-      if (Number(d.sale_price) < Number(d.purchase_price)) {
+      if (showCost && Number(d.sale_price) < Number(d.purchase_price)) {
         const ok = await confirmDialog({ title: 'Precio de venta menor al de compra', message: 'Estarías vendiendo con pérdida. ¿Deseas guardar de todas formas?', confirmText: 'Guardar igual', tone: 'warning' });
         if (!ok) return;
       }
@@ -356,135 +348,6 @@ export async function render(root, params) {
     draw();
   }
 
-  // ---------------------------------------------------------- exportar
-  async function exportData(type) {
-    try {
-      toast('info', 'Preparando archivo...', '', 1800);
-      const { data } = await api.get('/products', { ...filters, page: 1, limit: 'all' });
-      const rows = data.map((p) => ({
-        'Código': p.code,
-        'Nombre': p.name,
-        'Categoría': p.category_name || '',
-        'Marca': p.brand || '',
-        'Presentación': p.presentation || '',
-        ...(showCost ? { 'Precio compra': p.purchase_price } : {}),
-        'Precio venta': p.sale_price,
-        'Stock': p.stock,
-        'Stock mínimo': p.min_stock,
-        'Proveedor': p.supplier_name || '',
-        'Vencimiento': p.expiry_date || '',
-      }));
-      const name = `productos-${new Date().toISOString().slice(0, 10)}`;
-      if (type === 'xlsx') await exportExcel(name, [{ name: 'Productos', rows }]);
-      else if (type === 'csv') {
-        const XLSX = await loadXlsx();
-        const csv = XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows));
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = `${name}.csv`;
-        a.click();
-      } else {
-        const totalValue = data.reduce((s, p) => s + Math.max(0, p.stock) * (showCost ? p.purchase_price : p.sale_price), 0);
-        await exportPdf(name, {
-          title: 'Inventario de productos',
-          subtitle: `${data.length} productos`,
-          summary: [['Productos', num(data.length)], ['Unidades', num(data.reduce((s, p) => s + Math.max(0, p.stock), 0))], [showCost ? 'Valor (costo)' : 'Valor (venta)', money(totalValue)]],
-          tables: [{
-            head: ['Código', 'Producto', 'Categoría', showCost ? 'P. compra' : null, 'P. venta', 'Stock', 'Mín.'].filter(Boolean),
-            body: data.map((p) => [p.code, p.name, p.category_name || '', showCost ? money(p.purchase_price) : null, money(p.sale_price), p.stock, p.min_stock].filter((v) => v !== null)),
-          }],
-        });
-      }
-      toast('success', 'Archivo descargado');
-    } catch (err) { toastError(err, 'No se pudo exportar'); }
-  }
-
-  // ---------------------------------------------------------- importar
-  const HEADER_MAP = {
-    'código': 'code', codigo: 'code', code: 'code', 'código de barras': 'code',
-    nombre: 'name', name: 'name', producto: 'name',
-    'categoría': 'category', categoria: 'category', category: 'category',
-    marca: 'brand', brand: 'brand',
-    'presentación': 'presentation', presentacion: 'presentation',
-    'precio compra': 'purchase_price', 'precio de compra': 'purchase_price', costo: 'purchase_price',
-    'precio venta': 'sale_price', 'precio de venta': 'sale_price', precio: 'sale_price',
-    stock: 'stock', cantidad: 'stock',
-    'stock mínimo': 'min_stock', 'stock minimo': 'min_stock', 'mínimo': 'min_stock',
-    proveedor: 'supplier', supplier: 'supplier',
-    vencimiento: 'expiry_date', 'fecha de vencimiento': 'expiry_date',
-  };
-
-  function importModal() {
-    const m = openModal({
-      title: 'Importar productos',
-      sub: 'Desde Excel (.xlsx) o CSV',
-      size: 'lg',
-      body: `
-        <div class="alert alert-info mb">${icon('info')}<div>La primera fila debe tener los encabezados: <strong>Código, Nombre, Categoría, Marca, Presentación, Precio compra, Precio venta, Stock, Stock mínimo, Proveedor, Vencimiento</strong>.
-          Si el código ya existe, el producto se <strong>actualiza</strong>; si no, se crea. Las categorías y proveedores nuevos se crean solos.</div></div>
-        <div class="flex gap-2 wrap mb"><button class="btn btn-outline btn-sm" id="tpl">${icon('file-down')}Descargar plantilla</button></div>
-        <label class="image-drop" id="impDrop" style="justify-content:center;padding:30px;flex-direction:column;text-align:center">
-          ${icon('file-spreadsheet')}<strong>Arrastra tu archivo aquí o haz clic para seleccionarlo</strong><span class="text-sm text-faint">.xlsx, .xls o .csv</span>
-          <input type="file" id="impFile" accept=".xlsx,.xls,.csv" hidden>
-        </label>
-        <div id="impPreview" class="mt-4"></div>`,
-      footer: '<button class="btn btn-outline" data-close>Cancelar</button><button class="btn btn-primary" id="impGo" disabled>Importar</button>',
-    });
-    let rows = [];
-
-    $('#tpl', m.el).onclick = () => exportExcel('plantilla-productos', [{
-      name: 'Productos',
-      rows: [{ 'Código': '7751271001019', 'Nombre': 'Inca Kola 500 ml', 'Categoría': 'Gaseosas', 'Marca': 'Inca Kola', 'Presentación': 'Botella 500 ml', 'Precio compra': 1.7, 'Precio venta': 2.5, 'Stock': 48, 'Stock mínimo': 12, 'Proveedor': 'Distribuidora XYZ', 'Vencimiento': '2027-06-30' }],
-    }]);
-
-    async function parse(f) {
-      try {
-        const XLSX = await loadXlsx();
-        const wb = XLSX.read(await f.arrayBuffer(), { cellDates: true });
-        const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
-        rows = raw.map((r) => {
-          const o = {};
-          Object.entries(r).forEach(([k, v]) => {
-            const key = HEADER_MAP[String(k).trim().toLowerCase()];
-            if (!key) return;
-            if (v instanceof Date) v = `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
-            o[key] = typeof v === 'string' ? v.trim() : v;
-          });
-          return o;
-        }).filter((o) => Object.values(o).some((v) => v !== ''));
-        if (!rows.length) throw new Error('No se encontraron filas con encabezados reconocidos');
-        $('#impPreview', m.el).innerHTML = `
-          <p class="fw-6 mb">${icon('circle-check')} ${rows.length} fila(s) listas para importar — vista previa:</p>
-          <div class="table-wrap card"><table class="table compact"><thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th class="num">P. venta</th><th class="num">Stock</th></tr></thead>
-          <tbody>${rows.slice(0, 8).map((r) => `<tr><td class="mono">${esc(r.code || '(auto)')}</td><td>${esc(r.name)}</td><td>${esc(r.category || '')}</td><td class="num">${esc(r.sale_price)}</td><td class="num">${esc(r.stock)}</td></tr>`).join('')}</tbody></table></div>
-          ${rows.length > 8 ? `<p class="text-sm text-faint mt-2">… y ${rows.length - 8} más</p>` : ''}`;
-        icons();
-        $('#impGo', m.el).disabled = false;
-      } catch (err) { toastError(err, 'Archivo no válido'); }
-    }
-    const fileIn = $('#impFile', m.el);
-    fileIn.onchange = () => fileIn.files[0] && parse(fileIn.files[0]);
-    const dz = $('#impDrop', m.el);
-    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('drag'); };
-    dz.ondragleave = () => dz.classList.remove('drag');
-    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('drag'); if (e.dataTransfer.files[0]) parse(e.dataTransfer.files[0]); };
-
-    $('#impGo', m.el).onclick = () => withLoading($('#impGo', m.el), async () => {
-      try {
-        const r = await api.post('/products/import', { rows });
-        $('#impPreview', m.el).innerHTML = `
-          <div class="alert ${r.errors.length ? 'alert-warning' : 'alert-info'}">${icon(r.errors.length ? 'triangle-alert' : 'circle-check')}
-          <div><strong>${r.created} creado(s), ${r.updated} actualizado(s)</strong>${r.errors.length ? `, ${r.errors.length} con errores:<ul style="margin:6px 0 0;padding-left:18px">${r.errors.slice(0, 10).map((e) => `<li>Fila ${e.row}: ${esc(e.message)}</li>`).join('')}</ul>` : ''}</div></div>`;
-        icons();
-        $('#impGo', m.el).hidden = true;
-        toast('success', 'Importación completada', `${r.created + r.updated} producto(s)`);
-        await loadLookups();
-        load();
-        refreshLowBadge();
-      } catch (err) { toastError(err); }
-    });
-  }
-
   // ---------------------------------------------------------- eventos
   $('#q').oninput = debounce((e) => { filters.q = e.target.value.trim(); filters.page = 1; load(); }, 300);
   $('#cat').onchange = (e) => { filters.category_id = e.target.value; filters.page = 1; load(); };
@@ -499,11 +362,6 @@ export async function render(root, params) {
   });
   $('#newBtn')?.addEventListener('click', () => productForm());
   $('#catBtn')?.addEventListener('click', categoriesModal);
-  $('#importBtn')?.addEventListener('click', importModal);
-  $('#exportBtn').onclick = (e) => { e.stopPropagation(); $('#exportMenu').hidden = !$('#exportMenu').hidden; };
-  $$('[data-exp]').forEach((b) => { b.onclick = () => { $('#exportMenu').hidden = true; exportData(b.dataset.exp); }; });
-  const closeMenu = () => { const mnu = $('#exportMenu'); if (mnu) mnu.hidden = true; };
-  document.addEventListener('click', closeMenu);
 
   // Atajo: "/" enfoca la búsqueda
   const onKey = (e) => { if (e.key === '/' && !e.target.closest('input,textarea,select')) { e.preventDefault(); $('#q')?.focus(); } };
@@ -511,7 +369,7 @@ export async function render(root, params) {
 
   await loadLookups().catch(toastError);
   await load();
-  return () => { document.removeEventListener('click', closeMenu); document.removeEventListener('keydown', onKey); };
+  return () => { document.removeEventListener('keydown', onKey); };
 }
 
 function addDays(n) {

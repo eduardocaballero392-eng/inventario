@@ -96,6 +96,7 @@ export async function render(root) {
   }
 
   async function detail(id) {
+    const cost = can('products.cost'); // costos solo para el admin
     const m = openModal({ title: 'Proveedor', size: 'lg', body: '<div class="loading-block"><span class="spinner"></span></div>' });
     try {
       const s = await api.get(`/suppliers/${id}`);
@@ -112,13 +113,13 @@ export async function render(root) {
         <div class="flex justify-between items-center mb"><h4>Productos que suministra (${s.products.length})</h4>
           ${s.products.length ? `<button class="btn btn-ghost btn-sm" id="seeProducts">Ver en productos ${icon('arrow-right')}</button>` : ''}</div>
         <div class="card mb"><div class="table-wrap"><table class="table compact">
-          <thead><tr><th>Producto</th><th class="num">Costo</th><th class="num">Stock</th></tr></thead>
-          <tbody>${s.products.map((p) => `<tr class="${p.stock <= p.min_stock ? 'row-warn' : ''}"><td><strong>${esc(p.name)}</strong><div class="muted">${esc(p.category_name || '')}</div></td><td class="num">${money(p.purchase_price)}</td><td class="num ${p.stock <= p.min_stock ? 'text-warning fw-7' : ''}">${num(p.stock)}</td></tr>`).join('') || `<tr><td colspan="3">${emptyState({ iconName: 'package', title: 'Sin productos asociados' })}</td></tr>`}</tbody>
+          <thead><tr><th>Producto</th>${cost ? '<th class="num">Costo</th>' : ''}<th class="num">Stock</th></tr></thead>
+          <tbody>${s.products.map((p) => `<tr class="${p.stock <= p.min_stock ? 'row-warn' : ''}"><td><strong>${esc(p.name)}</strong><div class="muted">${esc(p.category_name || '')}</div></td>${cost ? `<td class="num">${money(p.purchase_price)}</td>` : ''}<td class="num ${p.stock <= p.min_stock ? 'text-warning fw-7' : ''}">${num(p.stock)}</td></tr>`).join('') || `<tr><td colspan="3">${emptyState({ iconName: 'package', title: 'Sin productos asociados' })}</td></tr>`}</tbody>
         </table></div></div>
         <h4 class="mb">Últimas compras</h4>
         <div class="card"><div class="table-wrap"><table class="table compact">
-          <thead><tr><th>Fecha</th><th>Producto</th><th class="num">Cant.</th><th class="num">Costo</th><th class="hide-sm">Documento</th></tr></thead>
-          <tbody>${s.purchases.map((p) => `<tr><td>${fmtDate(p.created_at)}</td><td>${esc(p.product_name)}</td><td class="num">${num(p.quantity)}</td><td class="num">${p.unit_cost != null ? money(p.unit_cost) : '—'}</td><td class="hide-sm mono">${esc(p.reference || '—')}</td></tr>`).join('') || `<tr><td colspan="5">${emptyState({ iconName: 'receipt', title: 'Sin compras registradas' })}</td></tr>`}</tbody>
+          <thead><tr><th>Fecha</th><th>Producto</th><th class="num">Cant.</th>${cost ? '<th class="num">Costo</th>' : ''}<th class="hide-sm">Documento</th></tr></thead>
+          <tbody>${s.purchases.map((p) => `<tr><td>${fmtDate(p.created_at)}</td><td>${esc(p.product_name)}</td><td class="num">${num(p.quantity)}</td>${cost ? `<td class="num">${p.unit_cost != null ? money(p.unit_cost) : '—'}</td>` : ''}<td class="hide-sm mono">${esc(p.reference || '—')}</td></tr>`).join('') || `<tr><td colspan="5">${emptyState({ iconName: 'receipt', title: 'Sin compras registradas' })}</td></tr>`}</tbody>
         </table></div></div>`;
       icons();
       $('#seeProducts', m.el)?.addEventListener('click', () => { m.close(); navigate(`products?supplier_id=${s.id}`); });

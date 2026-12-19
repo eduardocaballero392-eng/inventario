@@ -4,8 +4,12 @@
 const express = require('express');
 const { db, getSettings } = require('../db');
 const { authorize } = require('../middleware/auth');
-const { HttpError, validate, pagination, round2 } = require('../utils/http');
+const { HttpError, validate, pagination, round2, localDate } = require('../utils/http');
 const { applyMovement } = require('../utils/stock');
+const { logActivity, openShift } = require('../utils/activity');
+
+const PAY_LABEL = { efectivo: 'Efectivo', yape: 'Yape', plin: 'Plin' };
+const soles = (n) => `S/ ${Number(n).toFixed(2)}`;
 
 const router = express.Router();
 
@@ -72,6 +76,64 @@ router.get('/', authorize('cajero'), async (req, res) => {
   res.json({ data, total: summary.count, sum: round2(summary.total), page, limit });
 });
 
+// ---------- Cierre de caja: totales por forma de pago en un rango de fechas ----------
+// El cajero solo cierra SU caja; el admin puede ver la de un trabajador (user_id) o la de todos.
+async function computeClosing(req, src) {
+  const from = DATE_RE.test(src.from || '') ? src.from : localDate();
+  const to = DATE_RE.test(src.to || '') ? src.to : from;
+  const where = ['s.created_at >= :from', 's.created_at <= :to'];
+  const params = { from: `${from} 00:00:00`, to: `${to} 23:59:59` };
+  let userId = null;
+  if (req.user.role !== 'admin') userId = req.user.id;
+  else if (src.user_id) userId = Number(src.user_id);
+  if (userId) { where.push('s.user_id = :uid'); params.uid = userId; }
+  const whereSql = `WHERE ${where.join(' AND ')}`;
+
+  const [payments, totals, units, who] = await Promise.all([
+    db.all(
+      `SELECT s.payment_method AS method, COUNT(*) AS count, COALESCE(SUM(s.total), 0) AS total
+       FROM sales s ${whereSql} AND s.status = 'completada' GROUP BY s.payment_method`,
+      params
+    ),
+    db.get(
+      `SELECT COUNT(CASE WHEN s.status='completada' THEN 1 END) AS count,
+              COALESCE(SUM(CASE WHEN s.status='completada' THEN s.total END), 0) AS total,
+              COUNT(CASE WHEN s.status='anulada' THEN 1 END) AS cancelled_count,
+              COALESCE(SUM(CASE WHEN s.status='anulada' THEN s.total END), 0) AS cancelled_total,
+              MIN(s.number) AS first_number, MAX(s.number) AS last_number
+       FROM sales s ${whereSql}`,
+      params
+    ),
+    db.get(
+      `SELECT COALESCE(SUM(i.quantity), 0) AS units FROM sale_items i JOIN sales s ON s.id = i.sale_id
+       ${whereSql} AND s.status = 'completada'`,
+      params
+    ),
+    userId ? db.get('SELECT full_name FROM users WHERE id = ?', [userId]) : null,
+  ]);
+
+  return {
+    from, to,
+    user_id: userId,
+    user_name: who ? who.full_name : null,
+    payments: PAYMENT_METHODS.map((m) => {
+      const r = payments.find((p) => p.method === m);
+      return { method: m, count: r ? r.count : 0, total: round2(r ? r.total : 0) };
+    }),
+    count: totals.count,
+    total: round2(totals.total),
+    cancelled_count: totals.cancelled_count,
+    cancelled_total: round2(totals.cancelled_total),
+    first_number: totals.first_number,
+    last_number: totals.last_number,
+    units: units.units,
+  };
+}
+
+router.get('/closing', authorize('cajero'), async (req, res) => {
+  res.json(await computeClosing(req, req.query));
+});
+
 router.get('/:id', authorize('cajero'), async (req, res) => {
   res.json(await getSale(req.params.id, req.user));
 });
@@ -102,6 +164,11 @@ router.post('/', authorize('cajero'), async (req, res) => {
   }
 
   const saleId = await db.tx(async (t) => {
+    // Solo se vende con la caja abierta (Mi turno → Abrir caja)
+    const shift = await openShift(t, req.user.id);
+    if (!shift) {
+      throw new HttpError(409, 'Primero abre tu caja: indica con cuánto dinero empiezas.', { caja: 'cerrada' });
+    }
     const settings = await getSettings(t);
 
     // Precios SIEMPRE desde la base de datos (nunca del navegador)
@@ -131,9 +198,9 @@ router.post('/', authorize('cajero'), async (req, res) => {
     await t.run("UPDATE settings SET value = ? WHERE name = 'ticket_next_number'", [String(next + 1)]);
 
     const info = await t.run(
-      `INSERT INTO sales (number, subtotal, tax, discount, total, payment_method, amount_received, change_given, customer_name, customer_doc, notes, user_id)
-       VALUES (:number, :subtotal, :tax, :discount, :total, :payment_method, :received, :change, :customer_name, :customer_doc, :notes, :user_id)`,
-      { ...head, ...totals, number, received, change, user_id: req.user.id }
+      `INSERT INTO sales (number, subtotal, tax, discount, total, payment_method, amount_received, change_given, customer_name, customer_doc, notes, user_id, shift_id)
+       VALUES (:number, :subtotal, :tax, :discount, :total, :payment_method, :received, :change, :customer_name, :customer_doc, :notes, :user_id, :shift_id)`,
+      { ...head, ...totals, number, received, change, user_id: req.user.id, shift_id: shift.id }
     );
 
     for (const l of lines) {
@@ -147,6 +214,8 @@ router.post('/', authorize('cajero'), async (req, res) => {
         reason: 'Venta', reference: number, userId: req.user.id,
       }, settings);
     }
+    const units = lines.reduce((s, l) => s + l.quantity, 0);
+    await logActivity(t, req.user.id, 'venta', `Venta ${number} · ${soles(totals.total)} · ${PAY_LABEL[head.payment_method]} · ${units} unid.`, info.insertId);
     return info.insertId;
   });
 
@@ -175,6 +244,7 @@ router.post('/:id/cancel', authorize(), async (req, res) => {
         reason: `Anulación: ${reason}`.slice(0, 200), reference: sale.number, userId: req.user.id,
       }, settings);
     }
+    await logActivity(t, req.user.id, 'anulacion', `Anuló la venta ${sale.number} de ${sale.user_name || '—'} (${soles(sale.total)}). Motivo: ${reason}`, sale.id);
   });
 
   res.json(await getSale(req.params.id));

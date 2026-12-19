@@ -6,12 +6,12 @@ import { api } from '../api.js';
 import { can, state } from '../state.js';
 import {
   $, $$, esc, icon, icons, money, num, fmtDate, fmtTime, debounce, toast, toastError, openModal, withLoading,
-  tableHead, skeletonRows, emptyState, renderPagination, animateIn, exportExcel, MOVEMENT, today, shake,
+  tableHead, skeletonRows, emptyState, renderPagination, animateIn, exportExcel, MOVEMENT, today, shake, stockBadge,
 } from '../ui.js';
 import { refreshLowBadge } from '../main.js';
 
 const TYPES = {
-  entrada: { title: 'Registrar compra / entrada', icon: 'package-plus', tone: 'success', help: 'Mercadería que llega del proveedor. Suma al stock.' },
+  entrada: { title: 'Ingreso de mercadería', icon: 'package-plus', tone: 'success', help: 'Mercadería que llega del proveedor. Suma al stock.' },
   salida: { title: 'Registrar salida', icon: 'package-minus', tone: 'warning', help: 'Consumo interno, devolución al proveedor, regalos, etc. Resta del stock.' },
   merma: { title: 'Registrar merma', icon: 'trash-2', tone: 'danger', help: 'Productos vencidos, rotos o dañados. Resta del stock.' },
   ajuste: { title: 'Ajuste por conteo físico', icon: 'clipboard-check', tone: 'info', help: 'Corrige el stock según lo que contaste realmente en el almacén.' },
@@ -24,12 +24,10 @@ export async function render(root, params) {
 
   root.innerHTML = `
     <div class="page-head">
-      <div><h2>Control de stock</h2><p>Entradas, salidas y ajustes con trazabilidad completa.</p></div>
+      <div><h2>Mercadería</h2><p>Registra lo que llega del proveedor y lo que se malogra (vencido o roto).</p></div>
       ${can('stock.write') ? `<div class="actions">
-        <button class="btn btn-success" data-new="entrada">${icon('package-plus')}Compra / entrada</button>
-        <button class="btn btn-outline" data-new="salida">${icon('package-minus')}Salida</button>
-        <button class="btn btn-outline" data-new="merma">${icon('trash-2')}Merma</button>
-        <button class="btn btn-outline" data-new="ajuste">${icon('clipboard-check')}Ajuste</button>
+        <button class="btn btn-success" data-new="entrada">${icon('package-plus')}Llegó mercadería</button>
+        <button class="btn btn-outline" data-new="merma">${icon('trash-2')}Merma (vencido / roto)</button>
       </div>` : ''}
     </div>
     <div class="card">
@@ -63,7 +61,7 @@ export async function render(root, params) {
         const { data } = await api.get('/stock/movements', { ...filters, page: 1, limit: 'all' });
         await exportExcel(`movimientos-stock-${today()}`, [{
           name: 'Movimientos',
-          rows: data.map((m) => ({ Fecha: m.created_at, Tipo: MOVEMENT[m.type]?.label || m.type, Código: m.product_code, Producto: m.product_name, Cantidad: m.quantity, 'Stock anterior': m.stock_before, 'Stock nuevo': m.stock_after, 'Costo unit.': m.unit_cost ?? '', Motivo: m.reason || '', Referencia: m.reference || '', Proveedor: m.supplier_name || '', Usuario: m.user_name || '' })),
+          rows: data.map((m) => ({ Fecha: m.created_at, Tipo: MOVEMENT[m.type]?.label || m.type, Código: m.product_code, Producto: m.product_name, Cantidad: m.quantity, 'Stock anterior': m.stock_before, 'Stock nuevo': m.stock_after, ...(can('products.cost') ? { 'Costo unit.': m.unit_cost ?? '' } : {}),Motivo: m.reason || '', Referencia: m.reference || '', Proveedor: m.supplier_name || '', Usuario: m.user_name || '' })),
         }]);
       } catch (err) { toastError(err); }
     });
@@ -103,33 +101,65 @@ export async function render(root, params) {
   }
 
   // ---------------------------------------------------------- alertas
+  // Una sola lista a la vez (a lo ancho): "Por reponer" o "Por vencer".
+  let alertView = 'low';
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const expiryBadge = (d) => {
+    if (d < 0) return `<span class="badge badge-red">${icon('circle-x')}Vencido hace ${plural(Math.abs(d), 'día', 'días')}</span>`;
+    if (d === 0) return `<span class="badge badge-red">${icon('clock-alert')}Vence hoy</span>`;
+    return `<span class="badge ${d <= 7 ? 'badge-amber' : 'badge-cyan'}">${icon('clock')}En ${plural(d, 'día', 'días')}</span>`;
+  };
+
   async function alertsTab() {
     $('#tabBody').innerHTML = '<div class="loading-block"><span class="spinner"></span></div>';
     try {
       const a = await api.get('/stock/alerts');
-      $('#tabBody').innerHTML = `
-        <div class="card-body">
-          <div class="grid grid-2-even">
-            <div class="card">
-              <div class="card-head"><div><h3>${icon('triangle-alert')} Stock bajo y agotados</h3><div class="hint">${a.low.length} producto(s) por reponer</div></div>
-                ${a.low.length && can('stock.write') ? `<button class="btn btn-success btn-sm" id="restockAll">${icon('package-plus')}Reponer</button>` : ''}</div>
-              ${a.low.length ? `<div class="table-wrap"><table class="table compact"><thead><tr><th>Producto</th><th class="num">Stock</th><th class="num">Mín.</th><th class="hide-sm">Proveedor</th></tr></thead><tbody>
-                ${a.low.map((p) => `<tr class="${p.stock <= 0 ? 'row-alert' : 'row-warn'}"><td><strong>${esc(p.name)}</strong><div class="muted">${esc(p.category_name || '')}</div></td>
-                  <td class="num fw-7 ${p.stock <= 0 ? 'text-danger' : 'text-warning'}">${num(p.stock)}</td><td class="num">${num(p.min_stock)}</td><td class="hide-sm muted">${esc(p.supplier_name || '—')}</td></tr>`).join('')}
-              </tbody></table></div>` : emptyState({ iconName: 'circle-check', title: 'Todo el stock está en orden' })}
+      const out = a.low.filter((p) => p.stock <= 0).length;
+      const expired = a.expiring.filter((p) => p.days_left < 0).length;
+
+      const lowTable = () => (a.low.length ? `
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Producto</th><th>Estado</th><th class="num">Hay</th><th class="num">Mínimo</th><th class="num">Pedir</th><th class="hide-sm">Proveedor</th></tr></thead>
+          <tbody>${a.low.map((p) => `<tr class="${p.stock <= 0 ? 'row-alert' : 'row-warn'}">
+            <td><strong>${esc(p.name)}</strong><div class="muted">${esc([p.presentation, p.category_name].filter(Boolean).join(' · '))}</div></td>
+            <td>${stockBadge(p)}</td>
+            <td class="num fw-7 ${p.stock <= 0 ? 'text-danger' : 'text-warning'}">${num(p.stock)}</td>
+            <td class="num">${num(p.min_stock)}</td>
+            <td class="num fw-7">${num(Math.max(p.min_stock * 2 - p.stock, 1))}</td>
+            <td class="hide-sm muted">${esc(p.supplier_name || '—')}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : emptyState({ iconName: 'circle-check', title: 'Todo el stock está en orden', text: 'No hay productos agotados ni con stock bajo.' }));
+
+      const expTable = () => (a.expiring.length ? `
+        <div class="table-wrap"><table class="table">
+          <thead><tr><th>Producto</th><th>Vence</th><th class="num">Hay</th></tr></thead>
+          <tbody>${a.expiring.map((p) => `<tr class="${p.days_left <= 0 ? 'row-alert' : p.days_left <= 7 ? 'row-warn' : ''}">
+            <td><strong>${esc(p.name)}</strong>${p.presentation ? `<div class="muted">${esc(p.presentation)}</div>` : ''}</td>
+            <td>${expiryBadge(p.days_left)}<div class="muted mt-1">${fmtDate(p.expiry_date)}</div></td>
+            <td class="num fw-7">${num(p.stock)}</td>
+          </tr>`).join('')}</tbody>
+        </table></div>` : emptyState({ iconName: 'calendar-check', title: 'Ningún producto por vencer', text: `Nada vence en los próximos ${a.expiry_days} días.` }));
+
+      const draw = () => {
+        const low = alertView === 'low';
+        $('#tabBody').innerHTML = `
+          <div class="toolbar alerts-bar">
+            <div class="segmented" id="alertView">
+              <button data-v="low" class="${low ? 'active' : ''}">${icon('triangle-alert')}Por reponer <span class="badge ${a.low.length ? 'badge-amber' : ''}">${a.low.length}</span></button>
+              <button data-v="exp" class="${low ? '' : 'active'}">${icon('calendar-clock')}Por vencer <span class="badge ${a.expiring.length ? 'badge-red' : ''}">${a.expiring.length}</span></button>
             </div>
-            <div class="card">
-              <div class="card-head"><div><h3>${icon('calendar-clock')} Por vencer</h3><div class="hint">Vencen en los próximos ${a.expiry_days} días</div></div></div>
-              ${a.expiring.length ? `<div class="table-wrap"><table class="table compact"><thead><tr><th>Producto</th><th>Vence</th><th class="num">Stock</th></tr></thead><tbody>
-                ${a.expiring.map((p) => `<tr class="${p.days_left < 0 ? 'row-alert' : 'row-warn'}"><td><strong>${esc(p.name)}</strong></td>
-                  <td>${fmtDate(p.expiry_date)}<div class="muted ${p.days_left < 0 ? 'text-danger' : 'text-warning'}">${p.days_left < 0 ? `Vencido hace ${Math.abs(p.days_left)} día(s)` : p.days_left === 0 ? 'Vence hoy' : `En ${p.days_left} día(s)`}</div></td>
-                  <td class="num">${num(p.stock)}</td></tr>`).join('')}
-              </tbody></table></div>` : emptyState({ iconName: 'calendar-check', title: 'Ningún producto por vencer' })}
-            </div>
+            <span class="text-muted text-sm grow">${low
+              ? `${plural(out, 'agotado', 'agotados')} · ${plural(a.low.length - out, 'con stock bajo', 'con stock bajo')}`
+              : `${plural(expired, 'vencido', 'vencidos')} · ${plural(a.expiring.length - expired, 'vence', 'vencen')} en los próximos ${a.expiry_days} días`}</span>
+            ${low && a.low.length && can('stock.write') ? `<button class="btn btn-success" id="restockAll">${icon('package-plus')}Reponer todo</button>` : ''}
           </div>
-        </div>`;
-      icons();
-      $('#restockAll')?.addEventListener('click', () => movementForm('entrada', a.low.map((p) => ({ id: p.id, name: p.name, code: p.code, stock: p.stock, qty: Math.max(p.min_stock * 2 - p.stock, 1) }))));
+          ${low ? lowTable() : expTable()}`;
+        icons();
+        animateIn($$('#tabBody tbody tr'), { y: 6, stagger: 0.012, duration: 0.22 });
+        $$('#alertView button').forEach((b) => { b.onclick = () => { alertView = b.dataset.v; draw(); }; });
+        $('#restockAll')?.addEventListener('click', () => movementForm('entrada', a.low.map((p) => ({ id: p.id, name: p.name, code: p.code, stock: p.stock, qty: Math.max(p.min_stock * 2 - p.stock, 1) }))));
+      };
+      draw();
     } catch (err) {
       $('#tabBody').innerHTML = emptyState({ iconName: 'cloud-off', title: 'Error', text: err.message });
       icons();
@@ -188,6 +218,7 @@ export async function render(root, params) {
   async function movementForm(type, preset = []) {
     const cfg = TYPES[type];
     const multi = type === 'entrada';
+    const withCost = multi && can('products.cost'); // costos solo para el admin
     let lines = preset.map((p) => ({ ...p, cost: p.cost ?? '' }));
     if (multi && !suppliers.length) suppliers = (await api.get('/suppliers', { limit: 'all' }).catch(() => ({ data: [] }))).data;
 
@@ -210,15 +241,15 @@ export async function render(root, params) {
           <div class="card mb"><div class="table-wrap"><table class="table compact">
             <thead><tr><th>Producto</th><th class="num">Stock actual</th>
               <th class="num">${type === 'ajuste' ? 'Stock contado' : 'Cantidad'}</th>
-              ${multi ? '<th class="num">Costo unit.</th><th class="num">Subtotal</th>' : ''}
+              ${withCost ? '<th class="num">Costo unit.</th><th class="num">Subtotal</th>' : ''}
               ${type === 'ajuste' ? '<th class="num">Diferencia</th>' : ''}
               <th></th></tr></thead>
             <tbody id="lines"></tbody>
           </table></div></div>
-          ${multi ? `<div class="flex justify-between items-center wrap gap-3">
+          ${withCost ? `<div class="flex justify-between items-center wrap gap-3">
             <label class="checkbox"><input type="checkbox" name="update_cost" checked> Actualizar el precio de compra de los productos con el nuevo costo</label>
             <div class="text-muted">Total de la compra: <strong id="buyTotal" style="font-size:18px;color:var(--text)">${money(0)}</strong></div>
-          </div>` : `<div class="form-grid">
+          </div>` : multi ? '' : `<div class="form-grid">
             <div class="field span-2"><label>Motivo / justificación <span class="req">*</span></label>
               <textarea class="textarea" name="reason" maxlength="200" placeholder="${type === 'merma' ? 'Ej: 3 botellas rotas al descargar' : type === 'ajuste' ? 'Ej: Conteo físico mensual' : 'Ej: Consumo interno'}"></textarea></div>
             <div class="field"><label>Referencia</label><input class="input" name="reference" maxlength="60" placeholder="Opcional"></div>
@@ -240,7 +271,7 @@ export async function render(root, params) {
             <td><strong>${esc(l.name)}</strong><div class="muted mono">${esc(l.code)}</div></td>
             <td class="num">${num(l.stock)}</td>
             <td class="num"><input class="input" type="number" min="${type === 'ajuste' ? 0 : 1}" step="1" inputmode="numeric" data-qty="${i}" value="${l.qty}" style="width:100px;text-align:right;height:34px"></td>
-            ${multi ? `<td class="num"><input class="input" type="number" min="0" step="0.01" inputmode="decimal" data-cost="${i}" value="${l.cost}" placeholder="0.00" style="width:110px;text-align:right;height:34px"></td>
+            ${withCost ? `<td class="num"><input class="input" type="number" min="0" step="0.01" inputmode="decimal" data-cost="${i}" value="${l.cost}" placeholder="0.00" style="width:110px;text-align:right;height:34px"></td>
               <td class="num fw-6">${l.cost !== '' && l.qty !== '' ? money(Number(l.cost) * Number(l.qty)) : '—'}</td>` : ''}
             ${type === 'ajuste' ? `<td class="num fw-7 ${diff > 0 ? 'text-success' : diff < 0 ? 'text-danger' : ''}">${diff === null ? '—' : `${diff > 0 ? '+' : ''}${num(diff)}`}</td>` : ''}
             <td class="actions-cell"><button type="button" class="btn btn-ghost btn-icon btn-sm" data-rm="${i}" style="color:var(--danger)">${icon('x')}</button></td>
@@ -251,7 +282,7 @@ export async function render(root, params) {
       $$('[data-qty]', m.el).forEach((inp) => { inp.onchange = () => { lines[inp.dataset.qty].qty = inp.value; drawLines(); }; });
       $$('[data-cost]', m.el).forEach((inp) => { inp.onchange = () => { lines[inp.dataset.cost].cost = inp.value; drawLines(); }; });
       $$('[data-rm]', m.el).forEach((b) => { b.onclick = () => { lines.splice(Number(b.dataset.rm), 1); drawLines(); }; });
-      if (multi) $('#buyTotal', m.el).textContent = money(lines.reduce((s, l) => s + (Number(l.cost) || 0) * (Number(l.qty) || 0), 0));
+      if (withCost) $('#buyTotal', m.el).textContent = money(lines.reduce((s, l) => s + (Number(l.cost) || 0) * (Number(l.qty) || 0), 0));
       const searchBox = $('#pSearch', m.el);
       if (!multi) searchBox.closest('.field').hidden = lines.length > 0;
     };
@@ -292,7 +323,7 @@ export async function render(root, params) {
         items: lines.filter((l) => !(type === 'ajuste' && Number(l.qty) === l.stock)).map((l) => ({
           product_id: l.id,
           ...(type === 'ajuste' ? { new_stock: Number(l.qty) } : { quantity: Number(l.qty) }),
-          ...(multi && l.cost !== '' ? { unit_cost: Number(l.cost) } : {}),
+          ...(withCost && l.cost !== '' ? { unit_cost: Number(l.cost) } : {}),
         })),
       };
       try {

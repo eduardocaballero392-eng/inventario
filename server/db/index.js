@@ -158,7 +158,7 @@ async function getSettings(t = db) {
 }
 
 const DEFAULT_SETTINGS = {
-  business_name: 'Mi Bodega',
+  business_name: 'Mi Minimarket',
   business_ruc: '',
   business_address: '',
   business_phone: '',

@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   username       TEXT    NOT NULL COLLATE NOCASE UNIQUE,
   password_hash  TEXT    NOT NULL,
   full_name      TEXT    NOT NULL,
-  role           TEXT    NOT NULL CHECK (role IN ('admin','cajero','almacenero')),
+  role           TEXT    NOT NULL CHECK (role IN ('admin','cajero')),
   active         INTEGER NOT NULL DEFAULT 1,
   last_login     TEXT    NULL,
   created_at     TEXT    NOT NULL DEFAULT (NOW())
@@ -108,7 +108,8 @@ CREATE TABLE IF NOT EXISTS sales (
   cancelled_by     INTEGER NULL REFERENCES users(id),
   cancel_reason    TEXT    NULL,
   cancelled_at     TEXT    NULL,
-  created_at       TEXT    NOT NULL DEFAULT (NOW())
+  created_at       TEXT    NOT NULL DEFAULT (NOW()),
+  shift_id         INTEGER NULL                -- caja (turno) en la que se vendió
 );
 CREATE INDEX IF NOT EXISTS idx_sales_date ON sales (created_at);
 
@@ -132,3 +133,34 @@ CREATE TABLE IF NOT EXISTS settings (
   name   TEXT NOT NULL PRIMARY KEY,
   value  TEXT NULL
 );
+
+-- Turnos de caja: el trabajador ABRE su caja (con el sencillo inicial) y la CIERRA
+-- contando el efectivo. Solo se puede vender con la caja abierta.
+-- (server/db/init.js agrega las columnas nuevas a bases ya existentes)
+CREATE TABLE IF NOT EXISTS shifts (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id        INTEGER NOT NULL REFERENCES users(id),
+  started_at     TEXT    NOT NULL DEFAULT (NOW()),
+  ended_at       TEXT    NULL,
+  end_reason     TEXT    NULL,                 -- 'cierre' (cerró caja) | 'auto' (no la cerró) | 'admin'
+  opening_cash   REAL    NOT NULL DEFAULT 0,   -- con cuánto empezó (sencillo)
+  sales_total    REAL    NULL,                 -- al cerrar: total vendido
+  sales_count    INTEGER NULL,
+  expected_cash  REAL    NULL,                 -- monto inicial + ventas en efectivo
+  counted_cash   REAL    NULL,                 -- lo que contó el trabajador
+  closed_by      INTEGER NULL REFERENCES users(id)
+);
+CREATE INDEX IF NOT EXISTS idx_shifts_user ON shifts (user_id, started_at);
+CREATE INDEX IF NOT EXISTS idx_shifts_date ON shifts (started_at);
+
+-- Registro de actividad: qué hizo cada trabajador y a qué hora
+CREATE TABLE IF NOT EXISTS activity_log (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id     INTEGER NULL REFERENCES users(id),
+  action      TEXT    NOT NULL,               -- turno_inicio, turno_fin, venta, anulacion, entrada, merma, ...
+  detail      TEXT    NULL,
+  ref         TEXT    NULL,                   -- id de la venta, N° de documento, etc.
+  created_at  TEXT    NOT NULL DEFAULT (NOW())
+);
+CREATE INDEX IF NOT EXISTS idx_activity_user ON activity_log (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_activity_date ON activity_log (created_at);

@@ -40,8 +40,10 @@ export async function render(root) {
       toastError(err, 'No se pudo cargar el panel');
       return;
     }
+    if (!root.isConnected || !$('#kpis')) return; // el usuario ya se fue a otra sección
     renderKpis(data.kpis);
     await renderStockAlerts();
+    if (!$('#topList')) return;
     renderTop(data.topProducts);
     renderRecent(data.recentSales);
     icons();
@@ -76,9 +78,10 @@ export async function render(root) {
     try {
       a = await api.get('/stock/alerts');
     } catch {
-      $('#stockAlerts').innerHTML = '';
+      if ($('#stockAlerts')) $('#stockAlerts').innerHTML = '';
       return;
     }
+    if (!$('#stockAlerts')) return;
     const MAX = 5;
     const more = (n, href) => (n > MAX ? `<a href="${href}" class="btn btn-ghost btn-sm">Ver los ${n}${icon('arrow-right')}</a>` : '');
     $('#stockAlerts').innerHTML = `

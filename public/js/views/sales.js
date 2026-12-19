@@ -9,14 +9,13 @@ import {
   withLoading, tableHead, skeletonRows, emptyState, renderPagination, animateIn, exportExcel, exportPdf, PAYMENT, today,
 } from '../ui.js';
 import { printTicket } from '../ticket.js';
+import { openClosing } from '../closing.js';
 import { refreshLowBadge } from '../main.js';
 
 const PRESETS = [
   { key: 'today', label: 'Hoy', from: () => today(), to: () => today() },
   { key: 'yesterday', label: 'Ayer', from: () => today(-1), to: () => today(-1) },
-  { key: '7', label: '7 días', from: () => today(-6), to: () => today() },
   { key: 'month', label: 'Este mes', from: () => `${today().slice(0, 8)}01`, to: () => today() },
-  { key: '30', label: '30 días', from: () => today(-29), to: () => today() },
 ];
 
 export async function render(root) {
@@ -30,6 +29,7 @@ export async function render(root) {
     <div class="page-head">
       <div><h2>Ventas</h2><p>${isAdmin ? 'Historial de todas las ventas del negocio.' : 'Historial de tus ventas.'}</p></div>
       <div class="actions">
+        ${isAdmin ? `<button class="btn btn-primary" id="closeBtn" title="Totales por forma de pago del periodo elegido">${icon('calculator')}Resumen de caja</button>` : ''}
         <button class="btn btn-outline" id="xlsBtn">${icon('file-spreadsheet')}Excel</button>
         <button class="btn btn-outline" id="pdfBtn">${icon('file-type')}PDF</button>
         <a href="#/pos" class="btn btn-success">${icon('scan-barcode')}Nueva venta</a>
@@ -39,19 +39,20 @@ export async function render(root) {
     <div class="card">
       <div class="toolbar">
         <div class="segmented" id="presets">${PRESETS.map((p) => `<button data-p="${p.key}" class="${p.key === preset ? 'active' : ''}">${p.label}</button>`).join('')}</div>
-        <input class="input" type="date" id="from" value="${filters.from}" style="min-width:140px" title="Desde">
-        <input class="input" type="date" id="to" value="${filters.to}" style="min-width:140px" title="Hasta">
+        <input class="input" type="date" id="day" value="${filters.from}" max="${today()}" style="min-width:160px" title="Ver un día en específico">
       </div>
       <div class="toolbar">
         <div class="grow input-icon">${icon('search')}<input class="input" id="q" placeholder="Buscar por N° de ticket, cliente o documento..."></div>
         <select class="select" id="pm"><option value="">Todos los pagos</option>${Object.entries(PAYMENT).map(([k, p]) => `<option value="${k}">${p.label}</option>`).join('')}</select>
         <select class="select" id="st"><option value="">Todos los estados</option><option value="completada">Completadas</option><option value="anulada">Anuladas</option></select>
-        ${isAdmin ? `<select class="select" id="usr"><option value="">Todos los usuarios</option>${users.map((u) => `<option value="${u.id}">${esc(u.full_name)}</option>`).join('')}</select>` : ''}
+        ${isAdmin ? `<select class="select" id="usr"><option value="">Todos los trabajadores</option>${users.map((u) => `<option value="${u.id}">${esc(u.full_name)}</option>`).join('')}</select>` : ''}
       </div>
       <div class="table-wrap"><table class="table" id="table"></table></div>
       <div class="pagination" id="pager"></div>
     </div>`;
   icons();
+
+  if ($('#closeBtn')) $('#closeBtn').onclick = () => withLoading($('#closeBtn'), () => openClosing({ from: filters.from, to: filters.to, user_id: filters.user_id || undefined }));
 
   const cols = [
     { label: 'Ticket' }, { label: 'Fecha y hora' }, { label: 'Cajero', cls: 'hide-sm' }, { label: 'Productos', cls: 'num hide-sm' },
@@ -65,7 +66,7 @@ export async function render(root) {
       const res = await api.get('/sales', filters);
       $('#summary').innerHTML = `
         <div class="card kpi tone-green"><div class="kpi-top"><span class="kpi-label">Total vendido</span><span class="kpi-icon">${icon('wallet')}</span></div><div class="kpi-value">${money(res.sum)}</div><div class="kpi-foot">Solo ventas completadas</div></div>
-        <div class="card kpi tone-blue"><div class="kpi-top"><span class="kpi-label">N° de ventas</span><span class="kpi-icon">${icon('receipt-text')}</span></div><div class="kpi-value">${num(res.total)}</div><div class="kpi-foot">${fmtDate(filters.from)} — ${fmtDate(filters.to)}</div></div>`;
+        <div class="card kpi tone-blue"><div class="kpi-top"><span class="kpi-label">N° de ventas</span><span class="kpi-icon">${icon('receipt-text')}</span></div><div class="kpi-value">${num(res.total)}</div><div class="kpi-foot">${filters.from === filters.to ? fmtDate(filters.from) : `${fmtDate(filters.from)} — ${fmtDate(filters.to)}`}</div></div>`;
       $('tbody', table).innerHTML = res.data.length ? res.data.map((s) => {
         const p = PAYMENT[s.payment_method] || {};
         return `<tr class="${s.status === 'anulada' ? 'row-alert' : ''}" style="cursor:pointer" data-id="${s.id}">
@@ -180,7 +181,8 @@ export async function render(root) {
     } catch (err) { toastError(err); }
   });
 
-  const setRange = () => { $('#from').value = filters.from; $('#to').value = filters.to; filters.page = 1; load(); };
+  // El calendario muestra el día elegido; con "Este mes" queda vacío.
+  const setRange = () => { $('#day').value = filters.from === filters.to ? filters.from : ''; filters.page = 1; load(); };
   $$('#presets button').forEach((b) => {
     b.onclick = () => {
       preset = b.dataset.p;
@@ -192,8 +194,17 @@ export async function render(root) {
     };
   });
   const custom = () => { $$('#presets button').forEach((x) => x.classList.remove('active')); filters.page = 1; load(); };
-  $('#from').onchange = (e) => { filters.from = e.target.value; custom(); };
-  $('#to').onchange = (e) => { filters.to = e.target.value; custom(); };
+  $('#day').onchange = (e) => {
+    if (!e.target.value) return;
+    filters.from = filters.to = e.target.value;
+    // Si el día elegido es hoy o ayer, se marca ese botón.
+    const p = PRESETS.find((x) => x.from() === filters.from && x.to() === filters.to);
+    if (!p) return custom();
+    preset = p.key;
+    $$('#presets button').forEach((x) => x.classList.toggle('active', x.dataset.p === p.key));
+    filters.page = 1;
+    load();
+  };
   $('#q').oninput = debounce((e) => { filters.q = e.target.value.trim(); filters.page = 1; load(); }, 300);
   $('#pm').onchange = (e) => { filters.payment_method = e.target.value; filters.page = 1; load(); };
   $('#st').onchange = (e) => { filters.status = e.target.value; filters.page = 1; load(); };

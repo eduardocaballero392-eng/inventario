@@ -33,18 +33,19 @@ export function clearSession() {
   store.remove('user');
 }
 
-export const ROLE_LABELS = { admin: 'Administrador', cajero: 'Cajero', almacenero: 'Almacenero' };
+// Dos roles: Administrador (la dueña) y Caja (los trabajadores: cobran, reciben mercadería, ordenan y cuentan).
+export const ROLE_LABELS = { admin: 'Administrador', cajero: 'Caja' };
 
 /**
  * Permisos del frontend (el backend valida lo mismo; esto solo oculta lo que no corresponde).
  */
 const PERMS = {
-  'products.write': ['admin', 'almacenero'],
+  'products.write': ['admin', 'cajero'],
   'products.delete': ['admin'],
-  'products.cost': ['admin', 'almacenero'],
-  'stock.write': ['admin', 'almacenero'],
+  'products.cost': ['admin'],
+  'stock.write': ['admin', 'cajero'],
   'sales.cancel': ['admin'],
-  'suppliers.write': ['admin', 'almacenero'],
+  'suppliers.write': ['admin', 'cajero'],
   'suppliers.delete': ['admin'],
   'categories.delete': ['admin'],
 };

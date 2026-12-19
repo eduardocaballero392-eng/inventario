@@ -38,12 +38,32 @@ api.get('/products/:id/image', require('./routes/products').imageHandler);
 
 // ---------- Rutas protegidas ----------
 api.use(authenticate);
-api.use('/dashboard', require('./routes/dashboard'));
+
+// El precio de compra (costo) solo lo ve el administrador: para los demás se quita de todas las respuestas.
+const HIDDEN_FOR_STAFF = ['purchase_price', 'unit_cost'];
+const stripCost = (v) => {
+  if (Array.isArray(v)) return v.map(stripCost);
+  if (v && typeof v === 'object' && !(v instanceof Date)) {
+    const out = {};
+    for (const [k, val] of Object.entries(v)) if (!HIDDEN_FOR_STAFF.includes(k)) out[k] = stripCost(val);
+    return out;
+  }
+  return v;
+};
+api.use((req, res, next) => {
+  if (req.user.role !== 'admin') {
+    const json = res.json.bind(res);
+    res.json = (body) => json(stripCost(body));
+  }
+  next();
+});
+api.use('/dashboard', authorize(), require('./routes/dashboard'));
+api.use('/activity', require('./routes/activity'));
 api.use('/products', require('./routes/products'));
 api.use('/categories', require('./routes/categories'));
-api.use('/stock', authorize('almacenero', 'cajero'), require('./routes/stock'));
+api.use('/stock', authorize('cajero'), require('./routes/stock'));
 api.use('/sales', require('./routes/sales'));
-api.use('/suppliers', authorize('almacenero'), require('./routes/suppliers'));
+api.use('/suppliers', authorize('cajero'), require('./routes/suppliers'));
 api.use('/reports', authorize(), require('./routes/reports'));
 api.use('/users', authorize(), require('./routes/users'));
 api.use(notFound);

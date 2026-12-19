@@ -6,6 +6,10 @@ const { db, getSettings } = require('../db');
 const { authorize } = require('../middleware/auth');
 const { HttpError, validate, pagination } = require('../utils/http');
 const { applyMovement, LOW_STOCK_SQL } = require('../utils/stock');
+const { logSafe } = require('../utils/activity');
+
+const soles = (n) => `S/ ${Number(n).toFixed(2)}`;
+const label = (p) => `${p.name}${p.presentation ? ` ${p.presentation}` : ''}`;
 
 const router = express.Router();
 
@@ -35,6 +39,11 @@ const RULES = {
 // En la importación la categoría y el proveedor llegan por nombre, no por id
 const { category_id: _c, supplier_id: _s, ...IMPORT_BASE } = RULES;
 const IMPORT_RULES = { ...IMPORT_BASE, stock: { type: 'integer', min: 0, max: 1000000, label: 'El stock' } };
+
+// Solo el administrador ve y cambia el precio de compra. Para los demás no se pide:
+// al crear queda en 0 (el admin lo completa) y al editar se conserva el que tenía.
+const isAdmin = (req) => req.user.role === 'admin';
+const staffRules = (rules) => ({ ...rules, purchase_price: { ...rules.purchase_price, required: false } });
 
 const SORTS = {
   name: 'p.name',
@@ -92,7 +101,8 @@ router.get('/', async (req, res) => {
     default: break;
   }
 
-  const sort = SORTS[req.query.sort] || 'p.name';
+  const costSort = ['purchase_price', 'margin'].includes(req.query.sort);
+  const sort = (costSort && !isAdmin(req) ? null : SORTS[req.query.sort]) || 'p.name';
   const order = req.query.order === 'desc' ? 'DESC' : 'ASC';
   const whereSql = `WHERE ${where.join(' AND ')}`;
 
@@ -129,11 +139,12 @@ router.get('/:id/movements', async (req, res) => {
 });
 
 // ---------- Crear ----------
-router.post('/', authorize('almacenero'), async (req, res) => {
-  const data = validate(req.body, {
-    ...RULES,
+router.post('/', authorize('cajero'), async (req, res) => {
+  const data = validate(isAdmin(req) ? req.body : { ...req.body, purchase_price: undefined }, {
+    ...(isAdmin(req) ? RULES : staffRules(RULES)),
     stock: { type: 'integer', min: 0, max: 1000000, default: 0, label: 'El stock inicial' },
   });
+  if (!isAdmin(req)) data.purchase_price = 0;
 
   const id = await db.tx(async (t) => {
     data.code = data.code || (await nextCode(t));
@@ -151,13 +162,15 @@ router.post('/', authorize('almacenero'), async (req, res) => {
     return info.insertId;
   });
 
+  await logSafe(req.user.id, 'producto', `Creó el producto ${label(data)} · precio ${soles(data.sale_price)}${data.stock ? ` · stock inicial ${data.stock}` : ''}`, id);
   res.status(201).json(await getProduct(id));
 });
 
 // ---------- Editar (el stock NO se edita aquí: se usa Control de Stock) ----------
-router.put('/:id', authorize('almacenero'), async (req, res) => {
+router.put('/:id', authorize('cajero'), async (req, res) => {
   const current = await getProduct(req.params.id);
-  const data = validate(req.body, RULES);
+  const data = isAdmin(req) ? validate(req.body, RULES) : validate({ ...req.body, purchase_price: undefined }, staffRules(RULES));
+  if (!isAdmin(req)) data.purchase_price = current.purchase_price;
   data.code = data.code || current.code;
   await db.run(
     `UPDATE products SET code=:code, name=:name, category_id=:category_id, brand=:brand, presentation=:presentation,
@@ -165,6 +178,11 @@ router.put('/:id', authorize('almacenero'), async (req, res) => {
      WHERE id=:id`,
     { ...data, id: current.id }
   );
+  const changes = [];
+  if (Number(current.sale_price) !== Number(data.sale_price)) changes.push(`precio de venta ${soles(current.sale_price)} → ${soles(data.sale_price)}`);
+  if (Number(current.purchase_price) !== Number(data.purchase_price)) changes.push(`costo ${soles(current.purchase_price)} → ${soles(data.purchase_price)}`);
+  if (current.name !== data.name) changes.push(`nombre "${current.name}" → "${data.name}"`);
+  await logSafe(req.user.id, 'producto', `Editó ${label(data)}${changes.length ? `: ${changes.join(', ')}` : ''}`, current.id);
   res.json(await getProduct(current.id));
 });
 
@@ -180,7 +198,7 @@ async function imageHandler(req, res) {
   res.type(m[1]).send(Buffer.from(m[2], 'base64'));
 }
 
-router.put('/:id/image', authorize('almacenero'), async (req, res) => {
+router.put('/:id/image', authorize('cajero'), async (req, res) => {
   const current = await getProduct(req.params.id);
   const image = String(req.body.image || '');
   if (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)) {
@@ -191,7 +209,7 @@ router.put('/:id/image', authorize('almacenero'), async (req, res) => {
   res.json(await getProduct(current.id));
 });
 
-router.delete('/:id/image', authorize('almacenero'), async (req, res) => {
+router.delete('/:id/image', authorize('cajero'), async (req, res) => {
   const current = await getProduct(req.params.id);
   await db.run('UPDATE products SET image = NULL WHERE id = ?', [current.id]);
   res.json(await getProduct(current.id));
@@ -210,11 +228,12 @@ router.delete('/:id', authorize(), async (req, res) => {
   } else {
     await db.run('DELETE FROM products WHERE id = ?', [current.id]);
   }
+  await logSafe(req.user.id, 'producto', `Eliminó el producto ${label(current)}`, current.id);
   res.json({ message: 'Producto eliminado' });
 });
 
 // ---------- Importación masiva (desde Excel/CSV parseado en el navegador) ----------
-router.post('/import', authorize('almacenero'), async (req, res) => {
+router.post('/import', authorize('cajero'), async (req, res) => {
   const rows = Array.isArray(req.body.rows) ? req.body.rows : null;
   if (!rows || !rows.length) throw new HttpError(400, 'El archivo no contiene filas');
   if (rows.length > 2000) throw new HttpError(400, 'Máximo 2000 productos por importación');
@@ -224,7 +243,7 @@ router.post('/import', authorize('almacenero'), async (req, res) => {
   const valid = [];
   rows.forEach((raw, i) => {
     try {
-      const data = validate(raw, IMPORT_RULES);
+      const data = isAdmin(req) ? validate(raw, IMPORT_RULES) : validate({ ...raw, purchase_price: undefined }, staffRules(IMPORT_RULES));
       data.category = raw.category ? String(raw.category).trim().slice(0, 60) : null;
       data.supplier = raw.supplier ? String(raw.supplier).trim().slice(0, 120) : null;
       valid.push({ line: i + 2, data }); // fila 1 = encabezados
@@ -254,7 +273,8 @@ router.post('/import', authorize('almacenero'), async (req, res) => {
         data.category_id = await resolve('cat', data.category);
         data.supplier_id = await resolve('sup', data.supplier);
         data.code = data.code || (await nextCode(t));
-        const existing = await t.get('SELECT id, stock FROM products WHERE code = ? AND active = 1', [data.code]);
+        const existing = await t.get('SELECT id, stock, purchase_price FROM products WHERE code = ? AND active = 1', [data.code]);
+        if (!isAdmin(req)) data.purchase_price = existing ? existing.purchase_price : 0;
         if (existing) {
           await t.run(
             `UPDATE products SET name=:name, category_id=:category_id, brand=:brand, presentation=:presentation,
@@ -284,6 +304,9 @@ router.post('/import', authorize('almacenero'), async (req, res) => {
     }
   });
 
+  if (result.created || result.updated) {
+    await logSafe(req.user.id, 'producto', `Importó productos desde Excel: ${result.created} nuevos, ${result.updated} actualizados`);
+  }
   res.json(result);
 });
 

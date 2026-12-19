@@ -9,6 +9,7 @@ const bcrypt = require('bcryptjs');
 const { db } = require('../db');
 const { authenticate, signToken } = require('../middleware/auth');
 const { HttpError, validate } = require('../utils/http');
+const { closeStaleShift, logSafe } = require('../utils/activity');
 
 const router = express.Router();
 
@@ -55,12 +56,17 @@ router.post('/login', async (req, res) => {
 
   attempts.delete(key);
   await db.run('UPDATE users SET last_login = NOW() WHERE id = ?', [user.id]);
+  await closeStaleShift(user);
   res.json({ token: signToken(user), user: publicUser(user) });
 });
 
-router.get('/me', authenticate, (req, res) => {
+// La caja NO se abre sola: el trabajador la abre desde "Mi turno".
+// Aquí solo se cierra una caja olvidada de hace muchas horas.
+router.get('/me', authenticate, async (req, res) => {
+  await closeStaleShift(req.user);
   res.json({ user: publicUser(req.user) });
 });
+
 
 router.post('/change-password', authenticate, async (req, res) => {
   const data = validate(req.body, {
@@ -72,6 +78,7 @@ router.post('/change-password', authenticate, async (req, res) => {
     throw new HttpError(400, 'La contraseña actual no es correcta');
   }
   await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(data.new_password, 10), req.user.id]);
+  await logSafe(req.user.id, 'usuario', 'Cambió su contraseña');
   res.json({ message: 'Contraseña actualizada' });
 });
 

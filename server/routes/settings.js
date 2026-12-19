@@ -7,6 +7,7 @@ const express = require('express');
 const { db, getSettings } = require('../db');
 const { authenticate, authorize } = require('../middleware/auth');
 const { HttpError, validate } = require('../utils/http');
+const { logSafe } = require('../utils/activity');
 
 const router = express.Router();
 
@@ -27,7 +28,9 @@ const RULES = {
 };
 
 // Orden de tablas respetando llaves foráneas (padres primero)
-const TABLES = ['settings', 'users', 'categories', 'suppliers', 'products', 'sales', 'sale_items', 'stock_movements'];
+const TABLES = ['settings', 'users', 'categories', 'suppliers', 'products', 'sales', 'sale_items', 'stock_movements', 'shifts', 'activity_log'];
+// Tablas nuevas: los backups antiguos pueden no traerlas
+const OPTIONAL_TABLES = ['shifts', 'activity_log'];
 
 /** La configuración sin el logo (data URL pesada); el logo se sirve por /logo. */
 async function publicSettings() {
@@ -65,6 +68,7 @@ router.put('/', authorize(), async (req, res) => {
       await t.run('INSERT INTO settings (name, value) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value', [name, String(v)]);
     }
   });
+  await logSafe(req.user.id, 'config', 'Cambió la configuración del negocio');
   res.json(await publicSettings());
 });
 
@@ -97,18 +101,22 @@ router.post('/restore', authorize(), async (req, res) => {
     throw new HttpError(400, 'El archivo no es un backup válido de este sistema');
   }
   for (const table of TABLES) {
+    if (OPTIONAL_TABLES.includes(table)) continue;
     if (!Array.isArray(backup.tables[table])) throw new HttpError(400, `El backup no contiene la tabla "${table}"`);
   }
   if (!backup.tables.users.some((u) => u.role === 'admin' && u.active)) {
     throw new HttpError(400, 'El backup no tiene ningún administrador activo');
   }
 
+  // El rol almacenero ya no existe: esas cuentas pasan a Caja
+  for (const u of backup.tables.users) if (u.role === 'almacenero') u.role = 'cajero';
+
   await db.tx(async (t) => {
     // Las llaves foráneas se verifican al confirmar la transacción (no fila por fila)
     await t.run('PRAGMA defer_foreign_keys = ON');
     for (const table of [...TABLES].reverse()) await t.run(`DELETE FROM ${table}`);
     for (const table of TABLES) {
-      const rows = backup.tables[table];
+      const rows = backup.tables[table] || [];
       if (!rows.length) continue;
       // Solo columnas que existen en la tabla actual (evita inyección por nombres de columna)
       const existing = (await t.all(`PRAGMA table_info(${table})`)).map((c) => c.name);

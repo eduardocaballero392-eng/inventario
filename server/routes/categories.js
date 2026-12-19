@@ -22,13 +22,13 @@ router.get('/', async (_req, res) => {
   );
 });
 
-router.post('/', authorize('almacenero'), async (req, res) => {
+router.post('/', authorize('cajero'), async (req, res) => {
   const data = validate(req.body, RULES);
   const info = await db.run('INSERT INTO categories (name, color) VALUES (:name, :color)', data);
   res.status(201).json(await db.get('SELECT * FROM categories WHERE id = ?', [info.insertId]));
 });
 
-router.put('/:id', authorize('almacenero'), async (req, res) => {
+router.put('/:id', authorize('cajero'), async (req, res) => {
   const data = validate(req.body, RULES);
   const exists = await db.get('SELECT id FROM categories WHERE id = ?', [req.params.id]);
   if (!exists) throw new HttpError(404, 'Categoría no encontrada');

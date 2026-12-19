@@ -17,7 +17,7 @@ const FLOATERS = [
 ];
 
 export function renderLogin(root, pub = {}, onSuccess) {
-  const business = pub.business_name || 'Mi Bodega';
+  const business = pub.business_name || 'Mi Minimarket';
   const logo = pub.has_logo ? `<img src="/api/settings/logo" alt="">` : icon('package-2');
   const savedUser = (() => { try { return localStorage.getItem('lastUser') || ''; } catch { return ''; } })();
   const dark = document.documentElement.getAttribute('data-theme') === 'dark';

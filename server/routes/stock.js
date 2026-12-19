@@ -6,6 +6,9 @@ const { db, getSettings } = require('../db');
 const { authorize } = require('../middleware/auth');
 const { HttpError, validate, pagination } = require('../utils/http');
 const { applyMovement, LOW_STOCK_SQL } = require('../utils/stock');
+const { logActivity } = require('../utils/activity');
+
+const MOVE_LABEL = { entrada: 'Llegó mercadería', salida: 'Salida de mercadería', merma: 'Merma (vencido / roto)', ajuste: 'Ajuste por conteo' };
 
 const router = express.Router();
 
@@ -47,7 +50,7 @@ router.get('/movements', async (req, res) => {
  * - salida / merma: resta quantity
  * - ajuste: fija el stock en new_stock (conteo físico)
  */
-router.post('/movements', authorize('almacenero'), async (req, res) => {
+router.post('/movements', authorize('cajero'), async (req, res) => {
   const head = validate(req.body, {
     type: { type: 'string', required: true, enum: MANUAL_TYPES, label: 'El tipo de movimiento' },
     reason: { type: 'string', max: 200, label: 'El motivo' },
@@ -70,6 +73,12 @@ router.post('/movements', authorize('almacenero'), async (req, res) => {
       unit_cost: { type: 'number', min: 0, max: 1000000, label: 'El costo unitario' },
     })
   );
+
+  // Solo el administrador maneja el precio de compra
+  if (req.user.role !== 'admin') {
+    head.update_cost = false;
+    items.forEach((it) => { it.unit_cost = null; });
+  }
 
   const results = await db.tx(async (t) => {
     const settings = await getSettings(t);
@@ -104,6 +113,16 @@ router.post('/movements', authorize('almacenero'), async (req, res) => {
         }, settings)
       );
     }
+    // Resumen legible: "Inca Kola 500 ml +24, Pilsen 630 ml +12 ..."
+    const names = [];
+    for (const r of out.slice(0, 6)) {
+      const p = await t.get('SELECT name, presentation FROM products WHERE id = ?', [r.product_id]);
+      const diff = r.after - r.before;
+      names.push(`${p.name}${p.presentation ? ` ${p.presentation}` : ''} ${diff > 0 ? '+' : ''}${diff}`);
+    }
+    const more = out.length > 6 ? ` y ${out.length - 6} más` : '';
+    const extra = [head.reference && `Doc. ${head.reference}`, head.type !== 'entrada' && head.reason && `Motivo: ${head.reason}`].filter(Boolean).join(' · ');
+    await logActivity(t, req.user.id, head.type, `${MOVE_LABEL[head.type]}: ${names.join(', ')}${more}${extra ? ` · ${extra}` : ''}`, head.reference || null);
     return out;
   });
 

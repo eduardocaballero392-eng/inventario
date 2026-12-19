@@ -4,8 +4,8 @@
  * ensureDatabase() se llama al iniciar el servidor: crea las tablas si no existen y,
  * si la base está vacía, deja el usuario admin + categorías básicas (modo "limpio").
  *
- * Modo demo (npm run db:setup / db:reset): catálogo de seed.sql + usuarios + ~45 días
- * de ventas simuladas, con un kardex coherente (el stock final coincide con seed.sql).
+ * Modo demo (npm run db:setup / db:reset): catálogo de minimarket (catalog.js) + usuarios + ~45 días
+ * de ventas simuladas, con un kardex coherente (el stock final coincide con catalog.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -13,12 +13,13 @@ const bcrypt = require('bcryptjs');
 const { db, DEFAULT_SETTINGS } = require('./index');
 const { businessNow } = require('../utils/http');
 const { productArtDataUrl } = require('./product-art');
+const { CATEGORIES, SUPPLIERS, catalogProducts } = require('./catalog');
 
 const USERS = [
   { username: 'admin', password: 'admin123', full_name: 'Administrador', role: 'admin' },
 ];
 // Hijos primero (para borrar respetando llaves foráneas)
-const TABLES = ['stock_movements', 'sale_items', 'sales', 'products', 'suppliers', 'categories', 'users', 'settings'];
+const TABLES = ['activity_log', 'shifts', 'stock_movements', 'sale_items', 'sales', 'products', 'suppliers', 'categories', 'users', 'settings'];
 
 // ---------- utilidades ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -41,11 +42,56 @@ async function bulkInsert(t, table, cols, rows) {
   for (const row of rows) await t.run(sql, row);
 }
 
+/**
+ * Inserta categorías, proveedores y productos del catálogo de minimarket que aún no existan
+ * (por nombre de categoría/proveedor y por código de producto).
+ * @param withStock  true: deja el stock del catálogo directamente (la demo arma su kardex aparte)
+ * @returns {{ categories: number, suppliers: number, products: object[] }} lo que se agregó
+ */
+async function insertCatalog(t, { withStock = true } = {}) {
+  const added = { categories: 0, suppliers: 0, products: [] };
+  const catRows = await t.all('SELECT id, name, color FROM categories');
+  const cats = new Map(catRows.map((c) => [c.name.toLowerCase(), c]));
+  for (const c of CATEGORIES) {
+    if (cats.has(c.name.toLowerCase())) continue;
+    const r = await t.run('INSERT INTO categories (name, color) VALUES (?, ?)', [c.name, c.color]);
+    cats.set(c.name.toLowerCase(), { id: r.insertId, name: c.name, color: c.color });
+    added.categories += 1;
+  }
+
+  const supRows = await t.all('SELECT id, name FROM suppliers');
+  const sups = new Map(supRows.map((s) => [s.name.toLowerCase(), s.id]));
+  const supByKey = {};
+  for (const s of SUPPLIERS) {
+    let id = sups.get(s.name.toLowerCase());
+    if (!id) {
+      id = (await t.run('INSERT INTO suppliers (name, ruc, phone, email, address, contact) VALUES (?, ?, ?, ?, ?, ?)',
+        [s.name, s.ruc, s.phone, s.email, s.address, s.contact])).insertId;
+      added.suppliers += 1;
+    }
+    supByKey[s.key] = id;
+  }
+
+  const existing = new Set((await t.all('SELECT code FROM products')).map((p) => String(p.code).toLowerCase()));
+  for (const p of catalogProducts()) {
+    if (existing.has(p.code.toLowerCase())) continue;
+    const cat = cats.get(p.category.toLowerCase());
+    const image = productArtDataUrl({ ...p, color: cat.color });
+    const r = await t.run(
+      `INSERT INTO products (code, name, category_id, brand, presentation, purchase_price, sale_price, stock, min_stock, supplier_id, image, expiry_date)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ${p.expiry_days === null ? 'NULL' : `date(CURDATE(), '+${Number(p.expiry_days)} days')`})`,
+      [p.code, p.name, cat.id, p.brand, p.presentation, p.purchase_price, p.sale_price, withStock ? p.stock : 0, p.min_stock, supByKey[p.supplier] || null, image]
+    );
+    added.products.push({ ...p, id: r.insertId, supplier_id: supByKey[p.supplier] || null });
+  }
+  return added;
+}
+
 // ---------- datos de demostración ----------
 async function seedDemo(t, { history = true } = {}) {
-  await t.exec(fs.readFileSync(path.join(__dirname, 'seed.sql'), 'utf8'));
+  await insertCatalog(t);
   const settings = {
-    business_name: 'Bodega Don Pepe',
+    business_name: 'Minimarket La Esquina',
     business_ruc: '20612345678',
     business_address: 'Av. Los Héroes 345, San Juan de Miraflores',
     business_phone: '987 123 456',
@@ -58,13 +104,13 @@ async function seedDemo(t, { history = true } = {}) {
   const cashier = admin;
   const keeper = admin;
 
-  const products = await t.all('SELECT * FROM products ORDER BY id');
-  // Ilustración propia para cada producto de ejemplo
-  for (const p of products) await t.run('UPDATE products SET image = ? WHERE id = ?', [productArtDataUrl(p), p.id]);
+  const products = await t.all('SELECT p.*, c.name AS category_name FROM products p LEFT JOIN categories c ON c.id = p.category_id ORDER BY p.id');
   const byId = Object.fromEntries(products.map((p) => [p.id, p]));
   const target = Object.fromEntries(products.map((p) => [p.id, p.stock])); // stock final deseado
 
-  const popularity = { 1: 5, 2: 6, 3: 3, 4: 2, 5: 1.5, 6: 2, 7: 1 };
+  const weightOf = Object.fromEntries(CATEGORIES.map((c) => [c.name, c.weight]));
+  const popularity = Object.fromEntries(products.map((p) => [p.id, weightOf[p.category_name] || 1]));
+  const multiUnit = (p) => /Cervezas|Frutas/.test(p.category_name || '');
   const DAYS = history ? 45 : 0; // sin historial: catálogo con stock y cero ventas
   const now = businessNow();
   const events = []; // { at: Date, ... } se ordenan cronológicamente
@@ -82,8 +128,8 @@ async function seedDemo(t, { history = true } = {}) {
       if (at > now) continue;
       const lines = new Map();
       for (let l = 0, n = rand(1, 4); l < n; l += 1) {
-        const p = weightedPick(products, (x) => popularity[x.category_id] || 1);
-        lines.set(p.id, (lines.get(p.id) || 0) + (p.category_id === 2 ? rand(1, 6) : rand(1, 3)));
+        const p = weightedPick(products, (x) => popularity[x.id] / 6);
+        lines.set(p.id, (lines.get(p.id) || 0) + (multiUnit(p) ? rand(1, 6) : rand(1, 3)));
       }
       sales.push({ at, lines });
     }
@@ -95,7 +141,8 @@ async function seedDemo(t, { history = true } = {}) {
   // 2) Mermas de ejemplo
   const mermas = [
     { code: '7750243001015', qty: 3, reason: 'Botellas rotas al descargar', d: 30 },
-    { code: '7750168001015', qty: 2, reason: 'Producto vencido', d: 18 },
+    { code: '20020005', qty: 2, reason: 'Producto vencido', d: 18 },
+    { code: '20100006', qty: 2, reason: 'Pan con hongos', d: 10 },
     { code: '7750182001017', qty: 1, reason: 'Envase dañado', d: 6 },
   ]
     .map((m) => ({ ...m, product: products.find((p) => p.code === m.code) }))
@@ -189,6 +236,20 @@ async function ensureDatabase({ demo = false, reset = false, history = true } = 
   }
 
   await db.exec(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  // Columnas agregadas después (bases ya creadas, p. ej. la de la web)
+  const shiftCols = (await db.all('PRAGMA table_info(shifts)')).map((c) => c.name);
+  const NEW_SHIFT_COLS = {
+    opening_cash: 'REAL NOT NULL DEFAULT 0', sales_total: 'REAL NULL', sales_count: 'INTEGER NULL',
+    expected_cash: 'REAL NULL', counted_cash: 'REAL NULL', closed_by: 'INTEGER NULL REFERENCES users(id)',
+  };
+  for (const [col, def] of Object.entries(NEW_SHIFT_COLS)) {
+    if (!shiftCols.includes(col)) await db.exec(`ALTER TABLE shifts ADD COLUMN ${col} ${def}`);
+  }
+  const saleCols = (await db.all('PRAGMA table_info(sales)')).map((c) => c.name);
+  if (!saleCols.includes('shift_id')) await db.exec('ALTER TABLE sales ADD COLUMN shift_id INTEGER NULL');
+  await db.exec('CREATE INDEX IF NOT EXISTS idx_sales_shift ON sales (shift_id)');
+  // Ya no existe el rol almacenero: las cuentas antiguas pasan a Caja
+  await db.run("UPDATE users SET role = 'cajero' WHERE role = 'almacenero'");
   // Valores por defecto en una sola consulta (en la nube cada consulta es un viaje de red)
   const defaults = Object.entries(DEFAULT_SETTINGS);
   await db.run(`INSERT OR IGNORE INTO settings (name, value) VALUES ${defaults.map(() => '(?, ?)').join(', ')}`, defaults.flat());
@@ -206,10 +267,11 @@ async function ensureDatabase({ demo = false, reset = false, history = true } = 
     if (demo) {
       demoResult = await seedDemo(t, { history });
     } else {
-      await t.run("INSERT INTO categories (name, color) VALUES ('Gaseosas','#2563eb'), ('Cervezas','#d97706'), ('Aguas','#0891b2'), ('Otros','#64748b')");
+      // Instalación limpia: solo las categorías de un minimarket, sin productos
+      for (const c of CATEGORIES) await t.run('INSERT INTO categories (name, color) VALUES (?, ?)', [c.name, c.color]);
     }
   });
   return { created: true, demo: demoResult };
 }
 
-module.exports = { ensureDatabase, TABLES };
+module.exports = { ensureDatabase, insertCatalog, TABLES };

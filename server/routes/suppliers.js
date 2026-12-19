@@ -60,7 +60,7 @@ router.get('/:id', async (req, res) => {
   res.json(supplier);
 });
 
-router.post('/', authorize('almacenero'), async (req, res) => {
+router.post('/', authorize('cajero'), async (req, res) => {
   const data = validate(req.body, RULES);
   const info = await db.run(
     'INSERT INTO suppliers (name, ruc, phone, email, address, contact, notes) VALUES (:name, :ruc, :phone, :email, :address, :contact, :notes)',
@@ -69,7 +69,7 @@ router.post('/', authorize('almacenero'), async (req, res) => {
   res.status(201).json(await getSupplier(info.insertId));
 });
 
-router.put('/:id', authorize('almacenero'), async (req, res) => {
+router.put('/:id', authorize('cajero'), async (req, res) => {
   await getSupplier(req.params.id);
   const data = validate(req.body, RULES);
   await db.run(

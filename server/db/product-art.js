@@ -43,6 +43,18 @@ const STYLES = {
   Hielo:             ['#e0f2fe', '#38bdf8', '#ffffff', '#f0f9ff'],
   Vasos:             ['#ffffff', '#94a3b8', '#ffffff', '#f1f5f9'],
   'Carbón':          ['#262626', '#f97316', '#ffffff', '#f5f5f4'],
+  Gloria:            ['#ffffff', '#1d4ed8', '#ffffff', '#dbeafe'],
+  'Costeño':         ['#fef3c7', '#b91c1c', '#ffffff', '#fef3c7'],
+  Primor:            ['#facc15', '#15803d', '#ffffff', '#fef9c3'],
+  Bimbo:             ['#f8fafc', '#2563eb', '#ffffff', '#dbeafe'],
+  Oreo:              ['#1e3a8a', '#1e40af', '#ffffff', '#dbeafe'],
+  Sublime:           ['#7c2d12', '#1d4ed8', '#ffffff', '#fde7d9'],
+  Colgate:           ['#ffffff', '#dc2626', '#ffffff', '#fee2e2'],
+  'Bolívar':         ['#ffffff', '#1d4ed8', '#facc15', '#dbeafe'],
+  Clorox:            ['#f8fafc', '#2563eb', '#ffffff', '#dbeafe'],
+  Huggies:           ['#e0f2fe', '#dc2626', '#ffffff', '#fee2e2'],
+  'San Fernando':    ['#fee2e2', '#b91c1c', '#ffffff', '#fee2e2'],
+  Laive:             ['#ffffff', '#0369a1', '#ffffff', '#e0f2fe'],
 };
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -52,13 +64,23 @@ function styleFor(p) {
   const keys = Object.keys(STYLES).sort((a, b) => b.length - a.length);
   const name = `${p.brand || ''} ${p.name}`;
   const hit = keys.find((k) => p.name.includes(k)) || keys.find((k) => k === p.brand) || keys.find((k) => name.includes(k));
-  return STYLES[hit] || ['#64748b', '#334155', '#ffffff', '#f1f5f9'];
+  if (STYLES[hit]) return STYLES[hit];
+  // Sin estilo propio: colores derivados de la categoría
+  const c = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : '#64748b';
+  return [mix(c, '#ffffff', 0.35), c, '#ffffff', mix(c, '#ffffff', 0.85)];
+}
+
+/** Mezcla dos colores hex (t = 0 -> a, t = 1 -> b). */
+function mix(a, b, t) {
+  const pa = [1, 3, 5].map((i) => parseInt(a.slice(i, i + 2), 16));
+  const pb = [1, 3, 5].map((i) => parseInt(b.slice(i, i + 2), 16));
+  return `#${pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** Texto corto para la etiqueta (marca o primera palabra del nombre). */
 function labelText(p) {
-  if (p.brand && p.brand !== 'Genérico') return p.brand.replace('Inka Chips', 'Chifles').replace('Karinto', 'Maní');
-  return p.name.split(' ')[0];
+  if (p.brand && !['Genérico', 'Mercado', 'Granja'].includes(p.brand)) return p.brand.replace('Inka Chips', 'Chifles').replace('Karinto', 'Maní');
+  return p.name.split(/[ (]/)[0];
 }
 
 /** Texto de etiqueta: tamaño fijo legible y, si no entra, se comprime al ancho disponible. */
@@ -73,9 +95,14 @@ function kindFor(p) {
   if (pres.startsWith('pack')) return 'pack';
   if (pres.startsWith('lata')) return 'can';
   if (pres.startsWith('bidón') || pres.startsWith('bidon')) return 'jug';
-  if (pres.startsWith('caja')) return 'carton';
-  if (pres.startsWith('paquete')) return 'cups';
-  if (pres.startsWith('bolsa')) return /hielo|carb/i.test(p.name) ? 'sack' : 'chips';
+  if (pres.startsWith('caja')) return /\d\s*(ml|l)\b/.test(pres) && !/dental/i.test(p.name) ? 'carton' : 'box';
+  if (pres.startsWith('paquete')) return /vaso/i.test(p.name) ? 'cups' : 'box';
+  if (pres.startsWith('bandeja')) return 'eggs';
+  if (pres.startsWith('frasco') || pres.startsWith('pote')) return 'jar';
+  if (pres.startsWith('barra')) return 'bar';
+  if (pres.startsWith('sobre') || pres.startsWith('doypack')) return 'pouch';
+  if (pres.startsWith('unidad')) return /plátano|manzana|palta|naranja/i.test(p.name) ? 'fruit' : 'box';
+  if (pres.startsWith('bolsa')) return /papas|doritos|cuates|chifles|maní|gomitas|chupet/i.test(p.name) ? 'chips' : 'sack';
   return 'bottle';
 }
 
@@ -155,6 +182,67 @@ function cups(body, label) {
     ${tag(100, 120, 'x50', 30, 13, '#fff')}`;
 }
 
+function box(body, label, ink, text) {
+  return `
+    <path d="M58 48 L74 34 H142 L126 48 Z" fill="${label}" fill-opacity=".7"/>
+    <path d="M142 34 V162 L126 178 V48 Z" fill="${label}"/>
+    <rect x="58" y="48" width="68" height="130" rx="3" fill="${body}" stroke="${label}" stroke-width="2"/>
+    <rect x="58" y="92" width="68" height="40" fill="${label}"/>
+    ${tag(92, 118, text, 60, 15, ink)}
+    <circle cx="92" cy="68" r="10" fill="${label}" fill-opacity=".25"/>`;
+}
+
+function jar(body, label, ink, text) {
+  return `
+    <rect x="70" y="40" width="60" height="22" rx="5" fill="${label}"/>
+    <rect x="62" y="60" width="76" height="118" rx="16" fill="${body}" stroke="${label}" stroke-width="2"/>
+    <rect x="62" y="98" width="76" height="44" fill="${label}"/>
+    ${tag(100, 126, text, 68, 15, ink)}
+    <path d="M72 74 V164" stroke="#fff" stroke-opacity=".45" stroke-width="6" stroke-linecap="round"/>`;
+}
+
+function bar(body, label, ink, text) {
+  return `
+    <g transform="rotate(-12 100 118)">
+      <path d="M34 96 l-8 -4 v50 l8 -4 z M166 96 l8 -4 v50 l-8 -4 z" fill="${body}"/>
+      <rect x="34" y="88" width="132" height="58" rx="8" fill="${label}"/>
+      <rect x="34" y="88" width="132" height="10" fill="#fff" fill-opacity=".2"/>
+      ${tag(100, 124, text, 116, 18, ink, 900)}
+    </g>`;
+}
+
+function pouch(body, label, ink, text) {
+  return `
+    <path d="M64 40 H136 V60 Q144 120 136 170 Q100 182 64 170 Q56 120 64 60 Z" fill="${body}" stroke="${label}" stroke-width="3"/>
+    <rect x="64" y="40" width="72" height="12" fill="${label}"/>
+    <rect x="64" y="96" width="72" height="40" rx="6" fill="${label}"/>
+    ${tag(100, 122, text, 64, 15, ink)}`;
+}
+
+function eggs(label) {
+  let e = '';
+  for (let r = 0; r < 2; r += 1) {
+    for (let c = 0; c < 4; c += 1) e += `<ellipse cx="${58 + c * 28}" cy="${108 + r * 30}" rx="13" ry="16" fill="#f3d3b0" stroke="#d6a77a" stroke-width="1.5"/>`;
+  }
+  return `
+    <rect x="36" y="96" width="128" height="76" rx="10" fill="${label}" fill-opacity=".35"/>
+    ${e}
+    <rect x="36" y="150" width="128" height="26" rx="8" fill="${label}"/>
+    ${tag(100, 168, 'HUEVOS', 110, 14, '#fff')}`;
+}
+
+function fruit(name) {
+  if (/plátano/i.test(name)) {
+    return `<path d="M52 70 Q70 168 152 150 Q160 146 156 138 Q90 140 70 64 Q62 56 52 70 Z" fill="#facc15" stroke="#ca8a04" stroke-width="3"/>
+      <rect x="50" y="58" width="12" height="16" rx="3" fill="#65a30d"/>`;
+  }
+  const color = /manzana/i.test(name) ? '#dc2626' : /palta/i.test(name) ? '#3f6212' : '#f97316';
+  return `<circle cx="100" cy="120" r="54" fill="${color}"/>
+    <path d="M100 66 q6 -18 20 -22" stroke="#78350f" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="120" cy="52" rx="16" ry="8" fill="#16a34a" transform="rotate(-20 120 52)"/>
+    <ellipse cx="80" cy="100" rx="10" ry="18" fill="#fff" fill-opacity=".3"/>`;
+}
+
 /** SVG completo para un producto. */
 function productSvg(p) {
   const [body, label, ink, bg] = styleFor(p);
@@ -170,6 +258,12 @@ function productSvg(p) {
   else if (kind === 'chips') art = chips(body, label, ink, text);
   else if (kind === 'sack') art = sack(body, label, ink, text);
   else if (kind === 'cups') art = cups(body, label);
+  else if (kind === 'box') art = box(body, label, ink, text);
+  else if (kind === 'jar') art = jar(body, label, ink, text);
+  else if (kind === 'bar') art = bar(body, label, ink, text);
+  else if (kind === 'pouch') art = pouch(body, label, ink, text);
+  else if (kind === 'eggs') art = eggs(label);
+  else if (kind === 'fruit') art = fruit(p.name);
   else art = bottle(body, label, ink, text, { big, glass });
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-60 0 320 200" font-family="Inter, 'Segoe UI', Arial, sans-serif">

@@ -11,6 +11,8 @@
     "db:setup": "node server/db/setup.js",
     "db:setup:clean": "node server/db/setup.js --clean",
     "db:reset": "node server/db/setup.js --reset",
+    "catalogo": "node scripts/cargar-catalogo.js",
+    "catalogo:web": "node --env-file=.env.local scripts/cargar-catalogo.js",
     "electron": "electron .",
     "electron:build": "electron-builder",
     "app": "electron .",

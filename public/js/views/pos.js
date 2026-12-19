@@ -13,6 +13,7 @@ import {
 } from '../ui.js';
 import { printTicket } from '../ticket.js';
 import { refreshLowBadge } from '../main.js';
+import { currentShift, openCajaModal } from '../caja.js';
 
 const CART_KEY = 'pos-cart';
 
@@ -84,13 +85,24 @@ export async function render(root) {
     }
   }
 
+  // Con el mouse, la rueda desliza la fila de categorías hacia los lados
+  $('#cats').addEventListener('wheel', (e) => {
+    const el = e.currentTarget;
+    if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      el.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }, { passive: false });
+
   function drawCats() {
+    const prevScroll = $('#cats').scrollLeft;
     $('#cats').innerHTML = [{ id: '', name: 'Todos' }, ...categories]
       .map((c) => `<button class="chip ${String(catFilter) === String(c.id) ? 'active' : ''}" data-cat="${c.id}">${c.color ? `<span class="dot" style="background:${esc(c.color)}"></span>` : ''}${esc(c.name)}</button>`)
       .join('');
     $$('#cats .chip').forEach((b) => {
       b.onclick = () => { catFilter = b.dataset.cat; drawCats(); drawGrid(); search.focus(); };
     });
+    $('#cats').scrollLeft = prevScroll;
   }
 
   function filtered() {
@@ -370,6 +382,11 @@ export async function render(root) {
         loadCatalog();
         refreshLowBadge();
       } catch (err) {
+        if (err.details?.caja === 'cerrada') {
+          m.close();
+          if (await openCajaModal({ reason: 'Tu caja está cerrada. Ábrela y vuelve a confirmar la venta.' })) toast('info', 'Caja abierta', 'Ahora sí, cobra la venta');
+          return;
+        }
         toastError(err, 'No se pudo registrar la venta');
         if (err.status === 409) loadCatalog();
       }
@@ -409,6 +426,12 @@ export async function render(root) {
   await loadCatalog();
   animateIn($$('.pos-item').slice(0, 24), { y: 10, stagger: 0.015, duration: 0.3 });
   search.focus();
+  // Sin caja abierta no se puede vender: se pide abrirla al entrar
+  currentShift().then(async (shift) => {
+    if (shift || !root.isConnected) return;
+    await openCajaModal({ reason: 'Para vender, primero abre tu caja.' });
+    search.focus();
+  });
   return () => document.removeEventListener('keydown', onKey);
 }
 

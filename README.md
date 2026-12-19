@@ -163,6 +163,7 @@ Para verificar la conexión abre `https://tu-proyecto.vercel.app/api/health`. De
 | `npm run db:setup` | Crea las tablas si no existen y carga la demostración si la base está vacía |
 | `npm run db:setup:clean` | Crea las tablas y deja solo el usuario `admin` y categorías básicas |
 | `npm run db:reset` | ⚠️ **Borra todas las tablas** y vuelve a cargar la demostración |
+| `npm run catalogo` | Agrega el catálogo de minimarket (categorías, proveedores, productos) a una base en uso, **sin borrar nada**. Con `-- --sin-stock` los agrega en 0 |
 | `npm run build` | Copia las librerías del frontend a `public/vendor` (Vercel lo ejecuta solo) |
 
 ---
@@ -180,7 +181,7 @@ Inventario/
 │   ├── db/
 │   │   ├── index.js        # Pool MySQL y helpers (all/get/run/tx)
 │   │   ├── schema.sql      # Script de creación de tablas
-│   │   ├── seed.sql        # Catálogo de ejemplo (categorías, proveedores, productos)
+│   │   ├── catalog.js      # Catálogo de ejemplo de minimarket (categorías, proveedores, productos)
 │   │   └── setup.js        # Instalador: tablas + usuarios + ventas simuladas
 │   ├── middleware/
 │   │   ├── auth.js         # JWT y autorización por rol

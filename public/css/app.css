@@ -528,6 +528,17 @@ table.table { width: 100%; border-collapse: collapse; }
 .tabs button { border: 0; background: none; padding: 14px 12px; font-weight: 600; color: var(--text-2); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; display: inline-flex; gap: 8px; align-items: center; }
 .tabs button:hover { color: var(--text); }
 .tabs button.active { color: var(--primary); border-bottom-color: var(--primary); }
+.tabs button:focus-visible, .segmented button:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* Alertas de Mercadería: selector "Por reponer / Por vencer" y una sola tabla a lo ancho */
+.alerts-bar { align-items: center; }
+.alerts-bar .segmented button { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; font-size: 14px; }
+.alerts-bar .segmented svg.lucide { width: 16px; height: 16px; }
+.alerts-bar .segmented .badge { padding: 0 8px; font-size: 12px; line-height: 20px; }
+@media (max-width: 640px) {
+  .alerts-bar .segmented { width: 100%; }
+  .alerts-bar .segmented button { flex: 1; justify-content: center; padding: 0 8px; }
+}
 
 /* Modal */
 .modal-root { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; }
@@ -749,4 +760,81 @@ kbd { display: inline-flex; align-items: center; padding: 1px 6px; border: 1px s
   }
   .mobile-cart-bar[hidden] { display: none !important; }
   .pos { padding-bottom: 72px; }
+}
+
+/* POS: con muchas categorías, una sola fila que se desliza (no empuja los productos hacia abajo) */
+.pos-search .chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.pos-search .chips .chip { flex: none; }
+.pos > *, .pos-left, .pos-search { min-width: 0; }
+
+/* ---------- Caja, turnos y actividad de trabajadores ---------- */
+.turno-filters { flex-wrap: nowrap; }
+.turno-filters .input, .turno-filters .select { width: auto; min-width: 170px; }
+
+/* Panel de caja (abrir / cerrar) */
+.caja-hero { display: flex; align-items: center; gap: 20px; padding: 18px 22px; flex-wrap: wrap; }
+.caja-state { display: flex; align-items: center; gap: 14px; min-width: 240px; flex: 1; }
+.caja-state strong { display: block; font-size: 18px; font-weight: 700; }
+.caja-state small { color: var(--text-3); font-size: 13px; }
+.caja-icon { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-3); color: var(--text-2); flex: none; }
+.is-open .caja-icon { background: var(--success-soft); color: var(--success); }
+.caja-icon svg.lucide { width: 22px; height: 22px; }
+.caja-stats { display: flex; gap: 26px; flex-wrap: wrap; }
+.caja-stats small { display: block; color: var(--text-3); font-size: 12px; }
+.caja-stats strong { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.caja-actions { display: flex; gap: 8px; margin-left: auto; }
+
+/* Filas del cierre de caja */
+.cash-row { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.cash-row span { display: inline-flex; align-items: center; gap: 8px; }
+.cash-row svg.lucide { width: 16px; height: 16px; }
+.cash-row.total { background: var(--surface-3); font-size: 15px; }
+.cash-row.expect { background: var(--success-soft); border-color: transparent; font-size: 16px; }
+
+/* Tabla compacta de actividad */
+.act-tabs { margin: 12px 20px 4px; flex-wrap: wrap; }
+.act-n { font-size: 11.5px; opacity: .7; margin-left: 2px; }
+.act-table td { vertical-align: middle; }
+.act-time { width: 92px; white-space: nowrap; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.act-who { width: 150px; white-space: nowrap; font-weight: 600; color: var(--primary); max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.act-kind { width: 150px; white-space: nowrap; font-weight: 600; }
+.act-detail { color: var(--text-2); max-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act-dot { width: 26px; height: 26px; border-radius: 8px; display: inline-grid; place-items: center; margin-right: 8px; vertical-align: middle; background: var(--surface-3); color: var(--text-2); }
+.act-dot svg.lucide { width: 14px; height: 14px; }
+.act-dot.tone-green { background: var(--success-soft); color: var(--success); }
+.act-dot.tone-blue { background: var(--primary-soft); color: var(--primary); }
+.act-dot.tone-red { background: var(--danger-soft); color: var(--danger); }
+.act-dot.tone-amber { background: var(--warning-soft); color: var(--warning); }
+.act-dot.tone-cyan { background: var(--info-soft); color: var(--info); }
+
+/* Tarjetas de trabajadores */
+.team-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.worker-card { display: flex; flex-direction: column; gap: 12px; }
+.worker-card .w-head { display: flex; align-items: center; gap: 12px; }
+.worker-card .w-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.worker-card .w-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.worker-card .w-stat { background: var(--surface-3); border-radius: 10px; padding: 8px 10px; }
+.worker-card .w-stat small { display: block; color: var(--text-3); font-size: 12px; }
+.worker-card .w-stat strong { font-size: 16px; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 640px) {
+  .turno-filters { flex-wrap: wrap; width: 100%; }
+  .turno-filters .input, .turno-filters .select { flex: 1; min-width: 0; }
+  .caja-actions { margin-left: 0; width: 100%; }
+  .caja-actions .btn { flex: 1; }
+  .act-kind { width: auto; }
+  .act-detail { white-space: normal; max-width: none; }
+  .act-table tr { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 8px 0; }
+  .act-table td { padding: 0 14px; border: 0; }
+  .act-table td.act-detail { grid-column: 1 / -1; }
+  .act-table td.act-who { grid-column: 1 / -1; }
+}
+
+/* Resúmenes en el celular: 2 por fila para no hacer la página tan larga */
+@media (max-width: 640px) {
+  .grid-kpi { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-kpi .kpi { padding: 14px; }
+  .grid-kpi .kpi-value { font-size: 20px; }
+  .grid-kpi .kpi-icon { width: 32px; height: 32px; }
+  .grid-kpi .kpi-foot { font-size: 11.5px; }
 }

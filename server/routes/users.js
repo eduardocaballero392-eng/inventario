@@ -5,10 +5,12 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const { db } = require('../db');
 const { HttpError, validate } = require('../utils/http');
+const { logSafe } = require('../utils/activity');
 
 const router = express.Router();
 
-const ROLES = ['admin', 'cajero', 'almacenero'];
+const ROLES = ['admin', 'cajero']; // Administrador y Caja
+const ROLE_NAMES = { admin: 'Administrador', cajero: 'Caja' };
 const FIELDS = 'id, username, full_name, role, active, last_login, created_at';
 
 const RULES = {
@@ -47,6 +49,7 @@ router.post('/', async (req, res) => {
     'INSERT INTO users (username, password_hash, full_name, role, active) VALUES (?, ?, ?, ?, ?)',
     [data.username, await bcrypt.hash(data.password, 10), data.full_name, data.role, data.active ? 1 : 0]
   );
+  await logSafe(req.user.id, 'usuario', `Creó el usuario ${data.full_name} (@${data.username}, ${ROLE_NAMES[data.role]})`, info.insertId);
   res.status(201).json(await getUser(info.insertId));
 });
 
@@ -71,6 +74,7 @@ router.put('/:id', async (req, res) => {
   if (data.password) {
     await db.run('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(data.password, 10), id]);
   }
+  await logSafe(req.user.id, 'usuario', `Editó el usuario ${data.full_name}${data.password ? ' y cambió su contraseña' : ''}${!data.active && current.active ? ' (lo desactivó)' : ''}`, id);
   res.json(await getUser(id));
 });
 
@@ -83,14 +87,16 @@ router.delete('/:id', async (req, res) => {
   if (current.role === 'admin' && (await otherActiveAdmins(id)) === 0) throw new HttpError(400, 'Debe existir al menos un administrador activo');
 
   const { used } = await db.get(
-    'SELECT (SELECT COUNT(*) FROM sales WHERE user_id = :id OR cancelled_by = :id) + (SELECT COUNT(*) FROM stock_movements WHERE user_id = :id) AS used',
+    'SELECT (SELECT COUNT(*) FROM sales WHERE user_id = :id OR cancelled_by = :id) + (SELECT COUNT(*) FROM stock_movements WHERE user_id = :id) + (SELECT COUNT(*) FROM shifts WHERE user_id = :id) + (SELECT COUNT(*) FROM activity_log WHERE user_id = :id) AS used',
     { id }
   );
   if (used) {
     await db.run('UPDATE users SET active = 0 WHERE id = ?', [id]);
+    await logSafe(req.user.id, 'usuario', `Desactivó al usuario ${current.full_name}`, id);
     return res.json({ message: 'El usuario tiene historial, se desactivó en lugar de eliminarse' });
   }
   await db.run('DELETE FROM users WHERE id = ?', [id]);
+  await logSafe(req.user.id, 'usuario', `Eliminó al usuario ${current.full_name}`);
   res.json({ message: 'Usuario eliminado' });
 });
 

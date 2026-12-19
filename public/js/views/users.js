@@ -8,19 +8,19 @@ import {
   formData, showErrors, check, req, emptyState, animateIn, initials,
 } from '../ui.js';
 
+// Orden: el rol más común primero (al crear un trabajador queda elegido "Cajero")
 const ROLE_INFO = {
-  admin: { badge: 'badge-blue', icon: 'shield-check', desc: 'Acceso total: reportes, usuarios, configuración, anular ventas.' },
-  cajero: { badge: 'badge-green', icon: 'scan-barcode', desc: 'Punto de venta, sus propias ventas y consulta de productos.' },
-  almacenero: { badge: 'badge-amber', icon: 'warehouse', desc: 'Productos, control de stock, compras y proveedores.' },
+  cajero: { badge: 'badge-green', icon: 'user-round', desc: 'Cobra en caja, recibe mercadería, registra mermas y conteos, y agrega productos. Solo ve SUS ventas y SU turno; no ve lo que venden los demás ni las ganancias del negocio. No puede anular ventas ni borrar productos.' },
+  admin: { badge: 'badge-blue', icon: 'shield-check', desc: 'La dueña o un encargado de confianza: ve todo, el turno de cada trabajador, anula ventas, borra productos y cambia la configuración.' },
 };
 
 export async function render(root) {
   root.innerHTML = `
     <div class="page-head">
-      <div><h2>Usuarios</h2><p>Personas con acceso al sistema y sus permisos.</p></div>
-      <div class="actions"><button class="btn btn-primary" id="newBtn">${icon('user-plus')}Nuevo usuario</button></div>
+      <div><h2>Cuentas de los trabajadores</h2><p>Cada trabajador entra con su propio usuario y contraseña; así queda registrado lo que hace cada uno.</p></div>
+      <div class="actions"><button class="btn btn-primary" id="newBtn">${icon('user-plus')}Nuevo trabajador</button></div>
     </div>
-    <div class="grid grid-3 mb">${Object.entries(ROLE_INFO).map(([k, r]) => `
+    <div class="grid grid-2-even mb">${Object.entries(ROLE_INFO).map(([k, r]) => `
       <div class="card card-body"><div class="flex items-center gap-2 mb"><span class="badge ${r.badge}">${icon(r.icon)}${ROLE_LABELS[k]}</span></div><p class="text-sm text-muted">${r.desc}</p></div>`).join('')}</div>
     <div class="card"><div class="table-wrap"><table class="table" id="table"><tbody><tr><td><div class="loading-block"><span class="spinner"></span></div></td></tr></tbody></table></div></div>`;
   icons();
@@ -33,7 +33,7 @@ export async function render(root) {
         <thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th class="hide-sm">Último ingreso</th><th class="num hide-sm">Ventas</th><th class="actions-cell"></th></tr></thead>
         <tbody>${users.map((u) => `<tr style="${u.active ? '' : 'opacity:.6'}">
           <td><div class="prod-cell"><div class="avatar">${esc(initials(u.full_name))}</div><div><strong>${esc(u.full_name)}${u.id === state.user.id ? ' <span class="badge">Tú</span>' : ''}</strong><small>@${esc(u.username)}</small></div></div></td>
-          <td><span class="badge ${ROLE_INFO[u.role].badge}">${icon(ROLE_INFO[u.role].icon)}${ROLE_LABELS[u.role]}</span></td>
+          <td><span class="badge ${(ROLE_INFO[u.role] || ROLE_INFO.cajero).badge}">${icon((ROLE_INFO[u.role] || ROLE_INFO.cajero).icon)}${ROLE_LABELS[u.role]}</span></td>
           <td>${u.active ? '<span class="badge badge-green">Activo</span>' : '<span class="badge">Inactivo</span>'}</td>
           <td class="hide-sm">${u.last_login ? `${relTime(u.last_login)}<div class="muted">${fmtDate(u.last_login, true)}</div>` : '<span class="muted">Nunca</span>'}</td>
           <td class="num hide-sm">${num(u.sales_count)}</td>
@@ -54,7 +54,7 @@ export async function render(root) {
   function form(u = null) {
     const self = u && u.id === state.user.id;
     const m = openModal({
-      title: u ? 'Editar usuario' : 'Nuevo usuario',
+      title: u ? 'Editar trabajador' : 'Nuevo trabajador',
       body: `<form id="uForm" class="form-grid" novalidate>
         <div class="field span-2"><label>Nombre completo <span class="req">*</span></label><input class="input" name="full_name" maxlength="100" value="${esc(u?.full_name)}" placeholder="Ej: María López"></div>
         <div class="field"><label>Usuario <span class="req">*</span></label><input class="input" name="username" maxlength="30" value="${esc(u?.username)}" placeholder="ej: maria" autocomplete="off"><span class="help">Letras, números, punto o guion</span></div>

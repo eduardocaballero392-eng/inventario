@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de uso · Sistema de Ventas e Inventario</title>
+<link rel="icon" href="/img/favicon.svg">
+<style>
+  :root { --blue:#2563eb; --green:#059669; --red:#dc2626; --amber:#d97706; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --soft:#f8fafc; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: "Segoe UI", Inter, system-ui, Arial, sans-serif; font-size: 18px; line-height: 1.6; color: var(--ink); background: #f1f5f9; }
+  header.hero { background: linear-gradient(135deg, #1e3a8a, #2563eb 55%, #059669); color: #fff; padding: 48px 20px 40px; text-align: center; }
+  header.hero h1 { margin: 0 0 6px; font-size: 2.1rem; }
+  header.hero p { margin: 0 auto; max-width: 640px; opacity: .92; }
+  .print-btn { margin-top: 18px; display: inline-flex; gap: 8px; align-items: center; background: #fff; color: var(--blue); border: 0; border-radius: 10px; padding: 10px 18px; font-size: 1rem; font-weight: 700; cursor: pointer; }
+  main { max-width: 860px; margin: -24px auto 60px; padding: 0 16px; }
+  section, nav.toc { background: #fff; border-radius: 16px; padding: 26px 28px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+  h2 { margin: 0 0 12px; font-size: 1.45rem; display: flex; align-items: center; gap: 12px; }
+  h2 .n { flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--blue); color: #fff; display: grid; place-items: center; font-size: 1.05rem; }
+  h3 { margin: 22px 0 8px; font-size: 1.12rem; }
+  p { margin: 8px 0; }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 12px 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 10px 12px 10px 54px; margin: 8px 0; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 12px; top: 10px; width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; font-weight: 800; display: grid; place-items: center; font-size: .95rem; }
+  .btn { display: inline-block; padding: 1px 10px; border-radius: 8px; font-weight: 700; font-size: .92em; white-space: nowrap; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  .btn.blue { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .btn.green { background: var(--green); color: #fff; border-color: var(--green); }
+  kbd { display: inline-block; padding: 0 8px; border: 1px solid #cbd5e1; border-bottom-width: 3px; border-radius: 6px; background: #fff; font-family: inherit; font-weight: 700; font-size: .88em; }
+  .tip, .warn, .ok { border-radius: 12px; padding: 12px 16px; margin: 14px 0; }
+  .tip { background: #eff6ff; border-left: 5px solid var(--blue); }
+  .warn { background: #fff7ed; border-left: 5px solid var(--amber); }
+  .ok { background: #ecfdf5; border-left: 5px solid var(--green); }
+  .tip strong:first-child, .warn strong:first-child, .ok strong:first-child { display: block; }
+  nav.toc ol { columns: 2; column-gap: 28px; margin: 0; padding-left: 22px; }
+  nav.toc a { color: var(--blue); text-decoration: none; }
+  nav.toc a:hover { text-decoration: underline; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: .95em; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); }
+  .menu-map { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 12px 0; }
+  .menu-map div { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--soft); }
+  .menu-map b { display: block; color: var(--blue); }
+  footer { text-align: center; color: var(--muted); font-size: .9rem; padding: 0 16px 40px; }
+  .top { float: right; font-size: .85rem; color: var(--muted); text-decoration: none; }
+  @media (max-width: 640px) { body { font-size: 17px; } nav.toc ol { columns: 1; } section, nav.toc { padding: 20px 18px; } }
+  @media print {
+    body { background: #fff; font-size: 12pt; }
+    header.hero { background: none; color: #000; padding: 0 0 12px; border-bottom: 3px solid #000; }
+    .print-btn, .top { display: none; }
+    main { margin: 12px auto; max-width: none; }
+    section, nav.toc { box-shadow: none; border: 1px solid #ccc; break-inside: avoid-page; page-break-inside: avoid; }
+    section { break-before: auto; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <h1>Manual de uso</h1>
+  <p>Cómo vender, cuidar tu mercadería y cerrar la caja en tu minimarket. Escrito paso a paso, sin palabras técnicas.</p>
+  <button class="print-btn" onclick="window.print()">🖨️ Imprimir o guardar en PDF</button>
+</header>
+
+<main>
+<nav class="toc" aria-label="Contenido">
+  <h2>¿Qué quieres hacer?</h2>
+  <ol>
+    <li><a href="#entrar">Entrar al sistema</a></li>
+    <li><a href="#menu">Conocer el menú</a></li>
+    <li><a href="#vender">Hacer una venta</a></li>
+    <li><a href="#error-venta">Me equivoqué en una venta</a></li>
+    <li><a href="#producto-nuevo">Agregar un producto nuevo</a></li>
+    <li><a href="#precio">Cambiar un precio</a></li>
+    <li><a href="#mercaderia">Llegó mercadería del proveedor</a></li>
+    <li><a href="#merma">Un producto se venció o se rompió</a></li>
+    <li><a href="#conteo">Contar lo que hay en la tienda</a></li>
+    <li><a href="#cierre">Abrir y cerrar tu caja</a></li>
+    <li><a href="#trabajadores">Ver lo que hizo cada trabajador</a></li>
+    <li><a href="#avisos">Avisos de stock bajo y vencimientos</a></li>
+    <li><a href="#configurar">Datos del negocio y copia de seguridad</a></li>
+    <li><a href="#problemas">Problemas comunes</a></li>
+    <li><a href="#rutina">Tu rutina de cada día</a></li>
+  </ol>
+</nav>
+
+<section id="entrar">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">1</span>Entrar al sistema</h2>
+  <ol class="steps">
+    <li>Abre el navegador (Google Chrome o Microsoft Edge) y entra a la dirección de tu sistema. Te conviene guardarla en <b>Favoritos</b> (la estrellita ☆ al lado de la dirección).</li>
+    <li>Escribe <b>tu</b> <b>usuario</b> y <b>tu</b> <b>contraseña</b> y presiona <span class="btn blue">Ingresar</span>.</li>
+    <li>Si vas a atender la caja, lo primero es <b>abrir tu caja</b> (<a href="#cierre">punto 10</a>).</li>
+    <li>La primera vez, cambia la contraseña: toca el ícono de tu cuenta (arriba a la derecha) → <b>Cambiar contraseña</b>.</li>
+  </ol>
+  <div class="warn"><strong>Importante</strong>Si escribes mal la contraseña 5 veces, el sistema te hace esperar 5 minutos. Es para proteger tu negocio. Espera y vuelve a intentar.</div>
+  <div class="warn"><strong>Cada uno con su usuario</strong>Nunca uses la cuenta de otro compañero. Todo lo que se haga (ventas, mercadería, cierres) queda anotado a nombre de quien entró.</div>
+  <div class="tip"><strong>Para salir</strong>Toca el ícono de tu cuenta (arriba a la derecha) → <b>Cerrar sesión</b>, o la flechita al lado de tu nombre abajo a la izquierda. Si terminaste tu turno, <b>cierra tu caja antes de salir</b>; el sistema te lo recuerda.</div>
+</section>
+
+<section id="menu">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">2</span>Conocer el menú</h2>
+  <p>A la izquierda está el menú. En el celular aparece al tocar las tres rayitas <b>☰</b>.</p>
+  <div class="menu-map">
+    <div><b>Inicio</b> <i>(solo la dueña)</i>Lo que vendió el negocio hoy y en el mes, productos por acabarse y por vencer.</div>
+    <div><b>Mi turno</b>Aquí <b>abres y cierras tu caja</b>, y ves lo que vendiste y lo que hiciste hoy.</div>
+    <div><b>Ventas</b>La caja: aquí cobras a tus clientes.</div>
+    <div><b>Reportes</b>Las ventas, el detalle de cada una, y la descarga en Excel o PDF.</div>
+    <div><b>Productos</b>Tu catálogo: precios, stock, categorías.</div>
+    <div><b>Mercadería</b>Lo que llega del proveedor y lo que se malogra.</div>
+    <div><b>Trabajadores</b> <i>(solo la dueña)</i>Quién trabajó, a qué hora entró y salió, y qué hizo cada uno. También para crear sus cuentas.</div>
+    <div><b>Configuración</b> <i>(solo la dueña)</i>Nombre del negocio, logo y copias de seguridad.</div>
+  </div>
+  <p>Los <b>trabajadores</b> hacen de todo (cobran, reciben mercadería, ordenan y cuentan), así que ven Mi turno, Ventas, Reportes, Productos y Mercadería. Pero en Reportes y en Mi turno ven <b>solo lo suyo</b>: no ven lo que vendieron sus compañeros ni las ganancias del negocio. <b>Inicio</b>, <b>Trabajadores</b> y <b>Configuración</b> solo los ve la dueña.</p>
+  <p>Arriba a la derecha tienes: el botón <b>Ayuda</b> (abre este manual), la <b>luna/sol</b> para poner la pantalla oscura o clara, y tu <b>cuenta</b>.</p>
+</section>
+
+<section id="vender">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">3</span>Hacer una venta</h2>
+  <ol class="steps">
+    <li>Entra a <b>Ventas</b> en el menú.</li>
+    <li>Agrega los productos de una de estas tres formas:
+      <ul>
+        <li><b>Con lector de código de barras:</b> pasa el producto por el lector. Se agrega solo.</li>
+        <li><b>Escribiendo:</b> escribe parte del nombre en el buscador (por ejemplo <i>inca</i> o <i>arroz</i>) y presiona <kbd>Enter</kbd>, o toca el producto.</li>
+        <li><b>Por categoría:</b> toca una categoría de arriba (Abarrotes, Lácteos, Gaseosas…) y luego el producto.</li>
+      </ul>
+    </li>
+    <li>Si el cliente lleva varios del mismo, toca <b>+</b> en la lista de la derecha (o vuelve a pasar el producto). Con <b>−</b> quitas uno.</li>
+    <li>Revisa el <b>Total</b> y toca <span class="btn green">Cobrar</span> (o la tecla <kbd>F2</kbd>).</li>
+    <li>Elige cómo paga: <b>Efectivo</b>, <b>Yape</b> o <b>Plin</b>.</li>
+    <li>Si es efectivo, escribe con cuánto te paga o toca uno de los billetes (S/ 10, 20, 50…). El sistema te dice el <b>Vuelto</b>.</li>
+    <li>Toca <span class="btn green">Confirmar venta</span>. Listo: el stock se descuenta solo.</li>
+    <li>Si el cliente quiere ticket, toca <span class="btn">Imprimir ticket</span>. Para seguir, toca <span class="btn blue">Nueva venta</span>.</li>
+  </ol>
+  <div class="tip"><strong>Atajos de teclado (opcionales)</strong><kbd>F2</kbd> cobrar · <kbd>F4</kbd> vaciar la venta · <kbd>Esc</kbd> limpiar el buscador.</div>
+  <div class="tip"><strong>¿Pagó con Yape o Plin?</strong>Antes de confirmar, mira en tu celular que el pago llegó de verdad. El sistema no revisa tu Yape: solo anota cómo te pagaron.</div>
+  <div class="warn"><strong>“Stock insuficiente”</strong>Aparece cuando el sistema cree que ya no tienes ese producto. Si en realidad sí lo tienes en la tienda, registra primero la mercadería que llegó (<a href="#mercaderia">punto 7</a>) o corrige el stock con un conteo (<a href="#conteo">punto 9</a>).</div>
+  <div class="ok"><strong>Si se va la luz o cierras sin querer</strong>Los productos que ya estaban en la venta no se pierden: al volver a entrar a <b>Ventas</b> siguen ahí.</div>
+</section>
+
+<section id="error-venta">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">4</span>Me equivoqué en una venta</h2>
+  <p><b>Antes de cobrar:</b> quita el producto con <b>−</b> o con el tachito, o toca <span class="btn">Vaciar</span>.</p>
+  <p><b>Después de cobrar</b> (solo el administrador):</p>
+  <ol class="steps">
+    <li>En <b>Inicio</b>, en “Últimas ventas”, toca el tachito rojo 🗑️ de esa venta. <br>O entra a <b>Reportes</b>, toca la venta y luego <b>Anular venta</b>.</li>
+    <li>Confirma. Los productos <b>vuelven al stock</b> solos y la venta queda marcada como <b>Anulada</b> (no se borra, para que quede registro).</li>
+  </ol>
+  <div class="tip"><strong>Si eres trabajador</strong>Avisa a la dueña con el número de ticket para que ella la anule. Así nadie puede borrar una venta sin que ella lo sepa.</div>
+</section>
+
+<section id="producto-nuevo">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">5</span>Agregar un producto nuevo</h2>
+  <ol class="steps">
+    <li>Entra a <b>Productos</b> y toca <span class="btn blue">+ Nuevo producto</span>.</li>
+    <li>Escribe el <b>Nombre</b> con su tamaño, así no lo confundes: <i>“Leche Gloria azul 400 g”</i>, <i>“Arroz Costeño 5 kg”</i>.</li>
+    <li>En <b>Código de barras</b>, haz clic en la casilla y pasa el producto por el lector. Si no tiene código (pan, fruta), inventa uno corto, por ejemplo <i>PAN01</i>.</li>
+    <li>Elige la <b>Categoría</b> (Abarrotes, Limpieza…). Así lo encuentras rápido al vender.</li>
+    <li>Escribe el <b>Precio de compra</b> (lo que te cuesta) y el <b>Precio de venta</b> (lo que cobras). <i>El precio de compra solo lo ve y lo escribe el administrador; si un trabajador crea el producto, el administrador luego le pone el precio de compra.</i></li>
+    <li>En <b>Stock inicial</b>, pon cuántos tienes ahora. En <b>Stock mínimo</b>, pon cuántos te deben quedar para que el sistema te avise que compres más.</li>
+    <li>Si vence (lácteos, pan, embutidos), pon la <b>Fecha de vencimiento</b>. Puedes agregar una <b>foto</b> si quieres.</li>
+    <li>Toca <span class="btn blue">Guardar</span>.</li>
+  </ol>
+  <div class="tip"><strong>Productos sueltos o por peso</strong>El sistema cuenta por unidades. Para cosas que vendes a granel, crea un producto por cada tamaño que vendes: <i>“Azúcar rubia 1/2 kg”</i>, <i>“Azúcar rubia 1 kg”</i>, <i>“Limón bolsa S/ 2”</i>.</div>
+  <div class="tip"><strong>Nueva categoría</strong>En <b>Productos</b> → <span class="btn">Categorías</span> escribe el nombre (por ejemplo <i>“Útiles escolares”</i>), elige un color y agrégala.</div>
+</section>
+
+<section id="precio">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">6</span>Cambiar un precio</h2>
+  <ol class="steps">
+    <li>Entra a <b>Productos</b> y busca el producto escribiendo su nombre.</li>
+    <li>Toca el lápiz ✏️ de ese producto.</li>
+    <li>Cambia el <b>Precio de venta</b> y toca <span class="btn blue">Guardar</span>.</li>
+  </ol>
+  <p>Las ventas anteriores conservan el precio de ese día; el nuevo precio se usa desde la próxima venta.</p>
+  <div class="warn"><strong>Ojo</strong>El stock no se cambia desde aquí. Para sumar o restar unidades usa <b>Mercadería</b>: así queda anotado quién lo hizo y por qué.</div>
+</section>
+
+<section id="mercaderia">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">7</span>Llegó mercadería del proveedor</h2>
+  <ol class="steps">
+    <li>Entra a <b>Mercadería</b> y toca <span class="btn green">Llegó mercadería</span>.</li>
+    <li>Busca cada producto que llegó (escribe el nombre o pásalo por el lector) y escribe <b>cuántas unidades</b> llegaron.</li>
+    <li>Si quieres, escribe el <b>costo</b> de cada unidad (solo el administrador), elige el <b>proveedor</b> y anota el <b>N° de factura / guía</b>.</li>
+    <li>Toca <b>Guardar</b>. El stock de todos esos productos sube al instante.</li>
+  </ol>
+  <div class="tip"><strong>Cuenta en unidades</strong>Si llegó <i>1 paquete de 6 leches</i> y tú vendes las latas sueltas, escribe <b>6</b>.</div>
+  <div class="tip"><strong>Para hacer tu pedido</strong>En <b>Mercadería</b> → pestaña <b>Alertas</b> ves todo lo que se está acabando. El botón <b>Reponer</b> arma la lista de lo que falta.</div>
+</section>
+
+<section id="merma">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">8</span>Un producto se venció o se rompió</h2>
+  <ol class="steps">
+    <li>Entra a <b>Mercadería</b> y toca <span class="btn">Merma (vencido / roto)</span>.</li>
+    <li>Busca el producto, escribe cuántas unidades se perdieron y el <b>motivo</b> (por ejemplo <i>“yogurt vencido”</i>, <i>“botella rota”</i>).</li>
+    <li>Guarda. Esas unidades salen del stock y quedan anotadas como pérdida.</li>
+  </ol>
+  <p>Si sacas productos para la casa o para regalar, también regístralo como <span class="btn">Merma</span> con ese motivo.</p>
+</section>
+
+<section id="conteo">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">9</span>Contar lo que hay en la tienda</h2>
+  <p>Cada cierto tiempo (por ejemplo una vez al mes) cuenta los productos en los estantes y compara con el <b>Stock</b> que muestra la pantalla <b>Productos</b>.</p>
+  <ol class="steps">
+    <li>Si en la tienda hay <b>menos</b> de lo que dice el sistema: <b>Mercadería</b> → <span class="btn">Merma (vencido / roto)</span>, escribe cuántas faltan y el motivo (por ejemplo <i>“faltante en el conteo”</i>).</li>
+    <li>Si en la tienda hay <b>más</b>: <b>Mercadería</b> → <span class="btn green">Llegó mercadería</span> con las unidades que sobran.</li>
+  </ol>
+</section>
+
+<section id="cierre">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">10</span>Abrir y cerrar tu caja</h2>
+  <p>Cada trabajador tiene <b>su propia caja</b>. Solo se puede vender con la caja abierta: así, todo lo que vendes queda sumado en tu caja y al final se sabe si cuadra.</p>
+  <h3>Al empezar tu turno: abrir caja</h3>
+  <ol class="steps">
+    <li>Entra a <b>Mi turno</b> y toca <span class="btn green">Abrir caja</span>. (Si entras directo a <b>Ventas</b>, el sistema te lo pide solo.)</li>
+    <li>Escribe <b>con cuánto dinero empiezas</b>: el sencillo para dar vuelto. Si empiezas sin dinero, deja <b>0</b>.</li>
+    <li>Toca <span class="btn green">Abrir caja</span>. Desde ese momento cada venta se suma a tu caja.</li>
+  </ol>
+  <p>Mientras la caja está abierta, en <b>Mi turno</b> ves con cuánto empezaste, cuántas ventas llevas, cuánto vendiste y <b>cuánto efectivo debería haber</b> en la caja.</p>
+  <h3>Al terminar tu turno: cerrar caja</h3>
+  <ol class="steps">
+    <li>Entra a <b>Mi turno</b> y toca <span class="btn">Cerrar caja</span>.</li>
+    <li>Verás: el monto con que empezaste, lo vendido en <b>Efectivo</b>, <b>Yape</b> y <b>Plin</b>, y cuánto <b>debe haber en efectivo</b> (monto inicial + ventas en efectivo).</li>
+    <li>Cuenta <b>todo</b> el dinero de la caja (incluido el sencillo del inicio) y escribe el monto. El sistema te dice si <b>cuadra</b>, si <b>sobra</b> o si <b>falta</b>.</li>
+    <li>Toca <span class="btn blue">Cerrar caja</span>. Se imprime el cierre para que lo firmes, y queda anotado para la dueña.</li>
+    <li>Al final, cierra sesión.</li>
+  </ol>
+  <div class="tip"><strong>Para Yape y Plin</strong>Compara el total de Yape y de Plin del cierre con los movimientos de tu celular.</div>
+  <div class="tip"><strong>Cambio de turno</strong>Si otra compañera sigue atendiendo, tú cierras <b>tu</b> caja y ella abre <b>la suya</b> con su usuario.</div>
+  <div class="warn"><strong>Si se te olvidó cerrar la caja</strong>La dueña puede cerrarla desde <b>Trabajadores</b>. Si nadie la cierra, se cierra sola cuando vuelvas a entrar al día siguiente (y queda marcada como “sola”, sin efectivo contado).</div>
+</section>
+
+<section id="trabajadores">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">11</span>Ver lo que hizo cada trabajador</h2>
+  <p>El sistema anota, con la hora y el nombre de quien lo hizo: cada venta, la mercadería que recibió, las mermas, los conteos, los productos o precios que cambió y su cierre de caja.</p>
+  <h3>Si eres trabajador</h3>
+  <ol class="steps">
+    <li>En <b>Mi turno</b> ves tu caja, el resumen de hoy y tus <b>Cajas del día</b> (con cuánto abriste, cuánto vendiste y si cuadró).</li>
+  </ol>
+  <h3>Si eres la dueña (administrador)</h3>
+  <ol class="steps">
+    <li>Entra a <b>Trabajadores</b>. Verás una tarjeta por cada trabajador: si su <b>caja está abierta</b> o a qué hora la <b>cerró</b> y si <b>cuadró o faltó</b> dinero, cuánto vendió, cuánto efectivo debe tener, si anuló ventas y cuánta mercadería registró.</li>
+    <li>Si alguien se fue sin cerrar su caja, toca <span class="btn">Cerrar su caja</span> en su tarjeta, cuenta el dinero y ciérrala tú.</li>
+    <li>Toca <span class="btn">Ver detalle</span> para ver sus cajas del día y su resumen.</li>
+    <li>Abajo, en <b>Actividad de todos</b>, ves todo lo que pasó en la tienda hora por hora; elige un trabajador para ver solo lo suyo, y usa las pestañas <b>Ventas</b>, <b>Mercadería</b>, <b>Caja</b> u <b>Otros</b>.</li>
+    <li>Con la fecha de arriba revisas cualquier día anterior.</li>
+  </ol>
+  <h3>Crear la cuenta de un trabajador</h3>
+  <ol class="steps">
+    <li><b>Trabajadores</b> → baja hasta <b>Cuentas de los trabajadores</b> → <span class="btn blue">Nuevo trabajador</span>.</li>
+    <li>Escribe su nombre, un usuario (por ejemplo <i>ana</i>) y una contraseña. Elige el rol:
+      <ul>
+        <li><b>Caja:</b> para tus trabajadores. Cobra, hace su cierre de caja, recibe mercadería, registra mermas y agrega productos. Solo ve sus propias ventas. No puede anular ventas ni borrar productos.</li>
+        <li><b>Administrador:</b> ve todo. Dáselo solo a la dueña o a un encargado de confianza.</li>
+      </ul>
+    </li>
+    <li>Toca <b>Guardar</b> y entrégale su usuario y contraseña. Pídele que la cambie la primera vez.</li>
+  </ol>
+  <div class="tip"><strong>Si alguien deja de trabajar</strong>Edita su cuenta y quita <b>Usuario activo</b>. Ya no podrá entrar, pero su historial se conserva.</div>
+</section>
+
+<section id="avisos">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">12</span>Avisos de stock bajo y vencimientos</h2>
+  <table>
+    <tr><th>Lo que ves</th><th>Qué significa</th><th>Qué hacer</th></tr>
+    <tr><td>Número rojo al lado de <b>Productos</b></td><td>Cuántos productos están por acabarse o agotados</td><td>Haz tu pedido al proveedor</td></tr>
+    <tr><td><b>Stock bajo y agotados</b> en Inicio (dueña) o en Mercadería</td><td>Llegaron a su stock mínimo o a cero</td><td>Repón; cuando llegue, regístralo en <a href="#mercaderia">Mercadería</a></td></tr>
+    <tr><td><b>Por vencer</b> en Inicio (dueña) o en Mercadería</td><td>Vencen pronto o ya vencieron</td><td>Véndelos primero o ponlos en oferta; si ya vencieron, regístralos como <a href="#merma">merma</a></td></tr>
+  </table>
+  <p>Los días de aviso para vencimientos se cambian en <b>Configuración</b>.</p>
+</section>
+
+<section id="configurar">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">13</span>Datos del negocio y copia de seguridad</h2>
+  <h3>Nombre, RUC, dirección y logo</h3>
+  <p>En <b>Configuración</b> escribe los datos de tu negocio y sube tu logo. Salen en el ticket y en la pantalla de entrada. Toca <b>Guardar</b>.</p>
+  <h3>Copia de seguridad</h3>
+  <ol class="steps">
+    <li>Una vez por semana entra a <b>Configuración</b> → <span class="btn green">Descargar copia de seguridad</span>.</li>
+    <li>Se descarga un archivo con todos tus datos. Guárdalo en una USB o en Google Drive.</li>
+  </ol>
+  <div class="warn"><strong>Cuidado con “Restaurar”</strong>El botón <b>Restaurar desde archivo</b> <b>reemplaza todo</b> lo que hay en el sistema por lo que tiene la copia. Úsalo solo si perdiste información, y si tienes dudas pide ayuda a quien te instaló el sistema.</div>
+</section>
+
+<section id="problemas">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">14</span>Problemas comunes</h2>
+  <table>
+    <tr><th>Problema</th><th>Solución</th></tr>
+    <tr><td>El lector de código no agrega el producto</td><td>Haz clic en el buscador de <b>Ventas</b> antes de pasar el producto. Si dice “no encontrado”, ese código no está registrado: búscalo por nombre y agrégale el código desde <b>Productos</b> → ✏️.</td></tr>
+    <tr><td>Me salió “Sesión expirada”</td><td>Pasó mucho tiempo desde que entraste. Vuelve a escribir tu usuario y contraseña; no se pierde nada.</td></tr>
+    <tr><td>No carga / “Error de conexión”</td><td>Revisa que haya internet. Espera unos segundos y presiona <kbd>F5</kbd> para recargar.</td></tr>
+    <tr><td>El ticket sale muy grande o cortado</td><td>En la ventana de impresión elige tu impresora de tickets y en <b>Más opciones</b> pon márgenes “Ninguno”.</td></tr>
+    <tr><td>Un producto sale “Agotado” y no se puede vender</td><td>El sistema tiene 0 unidades. Si en la tienda sí hay, regístralo en <a href="#mercaderia">Mercadería</a> (si llegó) o con lo que contaste (<a href="#conteo">punto 9</a>).</td></tr>
+    <tr><td>En Ventas me sale “Abrir caja”</td><td>Tu caja está cerrada. Escribe con cuánto empiezas (o 0) y toca <b>Abrir caja</b>; luego vende normal.</td></tr>
+    <tr><td>Me olvidé de cerrar la caja</td><td>Avisa a la dueña: ella la cierra desde <b>Trabajadores</b>. Si no, se cierra sola al día siguiente, pero sin el efectivo contado.</td></tr>
+    <tr><td>Olvidé mi contraseña</td><td>Pide al administrador que te la cambie. Si eres el administrador, contacta a quien te instaló el sistema.</td></tr>
+  </table>
+</section>
+
+<section id="rutina">
+  <a class="top" href="#">↑ inicio</a>
+  <h2><span class="n">15</span>Tu rutina de cada día</h2>
+  <table>
+    <tr><th>Cuándo</th><th>Qué hacer</th></tr>
+    <tr><td>🌅 Al abrir</td><td>Cada trabajador entra con <b>su</b> usuario y <b>abre su caja</b> con el sencillo. La dueña mira <b>Inicio</b>: qué se está acabando y qué vence pronto.</td></tr>
+    <tr><td>🛒 Durante el día</td><td>Registra <b>todas</b> las ventas en <b>Ventas</b>. Cuando llegue un proveedor, regístralo en <b>Mercadería</b>.</td></tr>
+    <tr><td>🌙 Al cerrar</td><td><b>Mi turno</b> → <b>Cerrar caja</b>: cuenta todo el efectivo, revisa Yape/Plin y confirma. Luego cierra sesión. La dueña revisa en <b>Trabajadores</b> si cada caja cuadró.</td></tr>
+    <tr><td>📅 Cada semana</td><td>Descarga la <b>copia de seguridad</b> y haz tu pedido con las <b>Alertas</b>.</td></tr>
+    <tr><td>🗓️ Cada mes</td><td>Cuenta la tienda y corrige lo que no cuadre (<a href="#conteo">punto 9</a>). Revisa en <b>Inicio</b> la ganancia estimada del mes.</td></tr>
+  </table>
+  <div class="ok"><strong>La regla de oro</strong>Si todo lo que vendes pasa por <b>Ventas</b> y todo lo que llega pasa por <b>Mercadería</b>, el sistema siempre sabrá exactamente qué tienes y cuánto ganas.</div>
+</section>
+</main>
+<footer>Sistema de Ventas e Inventario · Manual de uso</footer>
+</body>
+</html>

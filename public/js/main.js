@@ -3,18 +3,22 @@
  */
 import { api } from './api.js';
 import { state, clearSession, ROLE_LABELS } from './state.js';
-import { $, $$, esc, icon, icons, initials, toast, animateIn, animate, openModal, formData, showErrors, withLoading, toastError } from './ui.js';
+import { $, $$, esc, icon, icons, initials, toast, animateIn, animate, openModal, confirmDialog, formData, showErrors, withLoading, toastError } from './ui.js';
 import { destroyCharts } from './charts.js';
 import { renderLogin } from './views/login.js';
 
-const ALL = ['admin', 'cajero', 'almacenero'];
+const ALL = ['admin', 'cajero'];
 
 /** Menú y permisos por rol. */
 export const ROUTES = [
-  { path: 'dashboard', label: 'Inicio', icon: 'layout-dashboard', roles: ALL, section: 'General' },
+  { path: 'dashboard', label: 'Inicio', icon: 'layout-dashboard', roles: ['admin'], section: 'General' },
+  // Primera pantalla de los trabajadores: su turno y lo que hicieron
+  { path: 'turno', label: 'Mi turno', icon: 'clock', roles: ALL, section: 'General', bare: true },
   { path: 'pos', label: 'Ventas', icon: 'scan-barcode', roles: ['admin', 'cajero'], section: 'General' },
   { path: 'sales', label: 'Reportes', icon: 'receipt-text', roles: ['admin', 'cajero'], section: 'General' },
   { path: 'products', label: 'Productos', icon: 'package', roles: ALL, section: 'Inventario' },
+  { path: 'stock', label: 'Mercadería', icon: 'truck', roles: ALL, section: 'Inventario' },
+  { path: 'workers', label: 'Trabajadores', icon: 'users', roles: ['admin'], section: 'Administración' },
   { path: 'settings', label: 'Configuración', icon: 'settings', roles: ['admin'], section: 'Administración' },
 ];
 
@@ -57,7 +61,7 @@ function renderShell() {
     <aside class="sidebar" aria-label="Menú principal">
       <div class="sidebar-brand">
         <div class="logo-mark">${logo ? `<img src="${logo}" alt="">` : icon('package-2')}</div>
-        <div style="min-width:0"><strong>${esc(s.business_name || 'Mi Bodega')}</strong><small>Inventario & Ventas</small></div>
+        <div style="min-width:0"><strong>${esc(s.business_name || 'Mi Minimarket')}</strong><small>Inventario & Ventas</small></div>
       </div>
       <nav class="nav">${nav}</nav>
       <div class="sidebar-foot">
@@ -75,6 +79,7 @@ function renderShell() {
         <div><div class="crumb" id="crumb"></div><h1 id="pageTitle"></h1></div>
         <div class="topbar-actions">
           <span class="clock" id="clock"></span>
+          <a class="btn btn-ghost btn-sm" href="/manual.html" target="_blank" rel="noopener" title="Manual de uso paso a paso">${icon('circle-help')}<span class="hide-sm">Ayuda</span></a>
           <button class="btn btn-ghost btn-icon" id="themeBtn" title="Cambiar tema">${icon(themeIcon())}</button>
           <div class="dropdown">
             <button class="btn btn-ghost btn-icon" id="userBtn" title="Mi cuenta">${icon('circle-user-round')}</button>
@@ -190,6 +195,7 @@ async function router() {
   $('#app').classList.remove('nav-open');
   $$('.nav a').forEach((a) => a.classList.toggle('active', a.dataset.path === route.path));
   $('#pageTitle').textContent = route.label;
+  $('#pageTitle').parentElement.hidden = Boolean(route.bare); // la pantalla ya muestra su propio título
   $('#crumb').textContent = route.section;
   document.title = `${route.label} · ${state.settings?.business_name || 'Inventario'}`;
 
@@ -224,7 +230,21 @@ async function showLogin() {
   });
 }
 
-function logout() {
+async function logout() {
+  // Si la caja sigue abierta, se avisa (se puede salir igual y cerrarla al volver)
+  try {
+    const { shift } = await api.get('/activity/current');
+    if (shift) {
+      const leave = await confirmDialog({
+        title: 'Tu caja sigue abierta',
+        message: 'Si terminaste tu turno, primero <b>cierra tu caja</b> en <b>Mi turno</b>. Si solo sales un momento, puedes salir igual: tu caja seguirá abierta.',
+        confirmText: 'Salir igual',
+        tone: 'warning',
+        iconName: 'lock-open',
+      });
+      if (!leave) { navigate('turno'); return; }
+    }
+  } catch { /* sin conexión: se sale igual */ }
   clearSession();
   state.settings = null;
   location.hash = '';
